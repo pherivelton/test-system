@@ -155,8 +155,15 @@ export class UsersService {
       );
       // Leva os cliques e aparelhos.
       await manager.delete(Link, { userId: id, disabledAt: IsNull() });
-      // Os que sobraram estão desativados: apagá-los liberaria os códigos. Ficam
-      // sem dono quando a conta sai, e nada diz quem os abriu.
+      // Os que sobraram estão desativados: apagá-los liberaria os códigos. Um que
+      // foi reativado agora voltaria ao ar sem ninguém para excluí-lo.
+      await manager.update(
+        Link,
+        { userId: id },
+        { clicks: 0, disabledAt: () => 'COALESCE("disabledAt", now())' },
+      );
+      // Eles ficam sem dono quando a conta sai, e nada diz quem os abriu. Só agora,
+      // para incluir um clique que estava em andamento.
       for (const table of ['clicks', 'link_devices']) {
         await manager.query(
           `DELETE FROM ${table} WHERE "linkId" IN
@@ -164,12 +171,6 @@ export class UsersService {
           [id],
         );
       }
-      // Um que foi reativado agora voltaria ao ar sem ninguém para excluí-lo.
-      await manager.update(
-        Link,
-        { userId: id },
-        { clicks: 0, disabledAt: () => 'COALESCE("disabledAt", now())' },
-      );
       await manager.delete(User, { id });
       return true;
     });

@@ -223,8 +223,13 @@ test("trocar o período depois do limite avisa e mantém o foco no período", as
   await week.focus();
   await page.keyboard.press("Enter");
 
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "Muitas consultas em pouco tempo",
-  );
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("Muitas consultas em pouco tempo");
   await expect(week).toBeFocused();
+
+  // O leitor de tela só lê de novo um aviso igual se ele for outro elemento.
+  const first = await alert.elementHandle();
+  await page.getByRole("link", { name: "30 dias" }).click();
+  await expect.poll(() => first?.evaluate((el) => el.isConnected)).toBe(false);
+  await expect(alert).toContainText("Muitas consultas em pouco tempo");
 });

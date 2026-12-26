@@ -273,12 +273,15 @@ describe('Controle de abuso (e2e)', () => {
       await run('disable-link', link.code);
 
       const { status } = await duringChange(
-        'UPDATE links SET "disabledAt" = NULL',
+        `UPDATE links SET "disabledAt" = NULL;
+          INSERT INTO clicks ("linkId") VALUES (${link.id})`,
         () => deleteAccount(),
       );
 
       expect(status).toBe(204);
       await open().expect(410);
+      // Nem o clique que chegou nesse meio tempo fica guardado.
+      expect(await sql('SELECT 1 FROM clicks')).toEqual([]);
     });
 
     it('reativado, volta como estava', async () => {

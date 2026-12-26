@@ -77,7 +77,7 @@ As denúncias chegam ao e-mail de `PRIVACY_EMAIL`, e a página `/denunciar` diz 
 | `npm run moderate -- disable-account <e-mail>` | tira do ar todos os links da conta, encerra as sessões e impede a entrada |
 | `npm run moderate -- enable-account <e-mail>` | devolve a conta e os links, menos os desativados um a um |
 
-O código é o final do link curto. Em `show-link`, um trecho como `\u{202e}` na URL é um caractere invisível, que serve para disfarçar o endereço. Confie na linha "Site que abre": a URL pode imitar outro site, e um nome que começa com `xn--` tem letras parecidas com as nossas. As datas estão no horário de São Paulo. Repetir um comando não muda nada, e um código ou e-mail que não existe termina com erro.
+O código é o final do link curto. Em `show-link`, um trecho como `\u{202e}` na URL é um caractere invisível, que serve para disfarçar o endereço. Para saber o site, olhe a linha "Site que abre": a URL pode imitar outro site, e um nome com `xn--` tem acentos ou letras de outro alfabeto, que podem se parecer com as nossas. Esse site ainda pode levar a outro, então compare com o destino que veio na denúncia. As datas estão no horário de São Paulo. Repetir um comando não muda nada, e um código ou e-mail que não existe termina com erro.
 
 Se a pessoa excluir a conta, os links desativados dela ficam, só com o código, a URL e as datas. Sem dono, eles não podem ser reativados. Um link criado antes do login também não tem dono: desativá-lo não tem volta.
 

@@ -14,7 +14,8 @@ export class AddDisabledAtToLinksAndUsers1798309040713 implements MigrationInter
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // Sem a coluna, os links de golpe voltariam a abrir. Expirados e sem dono, eles
-    // não abrem, ninguém os edita nem exclui, e o código continua ocupado.
+    // não abrem, ninguém os edita nem exclui, e o código continua ocupado. As
+    // contas bloqueadas voltam a entrar: anote quais são antes.
     await queryRunner.query(
       `UPDATE "links" SET "expiresAt" = LEAST("expiresAt", now()), "userId" = NULL
         WHERE "disabledAt" IS NOT NULL

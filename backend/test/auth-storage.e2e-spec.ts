@@ -12,6 +12,7 @@ import { TypeOrmSessionStore } from '../src/auth/session.store.js';
 import { User } from '../src/auth/user.entity.js';
 import { UsersService } from '../src/auth/users.service.js';
 import { AddEmailVerifiedAtToUsers1798290000000 } from '../src/database/migrations/1798290000000-AddEmailVerifiedAtToUsers.js';
+import { AddDisabledAtToLinksAndUsers1798309040713 } from '../src/database/migrations/1798309040713-AddDisabledAtToLinksAndUsers.js';
 import { migrations } from '../src/database/migrations/index.js';
 
 describe('Contas e sessões no banco (e2e)', () => {
@@ -165,6 +166,33 @@ describe('Contas e sessões no banco (e2e)', () => {
         );
         expect(others).toEqual([]);
         expect(user.emailVerifiedAt).toEqual(user.createdAt);
+      } finally {
+        await runner.rollbackTransaction();
+        await runner.release();
+      }
+    });
+
+    it('desfazer a migration dos bloqueios não devolve os links bloqueados', async () => {
+      const runner = dataSource.createQueryRunner();
+      await runner.startTransaction();
+      try {
+        await runner.query(`INSERT INTO users (id, email, "passwordHash", "disabledAt")
+          VALUES (1, 'ana@exemplo.com', 'x', NULL), (2, 'ze@exemplo.com', 'x', now())`);
+        await runner.query(`INSERT INTO links (code, url, "userId", "disabledAt")
+          VALUES ('comum', 'https://a.com', 1, NULL),
+            ('desativado', 'https://a.com', 1, now()),
+            ('da-conta', 'https://a.com', 2, NULL)`);
+
+        await new AddDisabledAtToLinksAndUsers1798309040713().down(runner);
+
+        expect(
+          await runner.query(`SELECT code, "userId", "expiresAt" <= now() AS expired
+            FROM links ORDER BY code`),
+        ).toEqual([
+          { code: 'comum', userId: 1, expired: null },
+          { code: 'da-conta', userId: null, expired: true },
+          { code: 'desativado', userId: null, expired: true },
+        ]);
       } finally {
         await runner.rollbackTransaction();
         await runner.release();

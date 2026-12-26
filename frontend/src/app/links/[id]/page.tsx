@@ -44,7 +44,14 @@ async function Stats({ params, searchParams }: PageProps<"/links/[id]">) {
     return (
       <div key="period" className="flex flex-col gap-3">
         <PeriodNav id={id} periods={PERIODS} current={period} />
-        <p key="error" role="alert" className="text-red-700 dark:text-red-400">
+        {/* Já na página, para o próximo total ser anunciado. */}
+        <p key="total" role="status" className="sr-only" />
+        {/* Com o período na key, um aviso igual volta a ser anunciado. */}
+        <p
+          key={`error-${period}`}
+          role="alert"
+          className="text-red-700 dark:text-red-400"
+        >
           {result.error}
         </p>
       </div>
@@ -80,7 +87,7 @@ async function Stats({ params, searchParams }: PageProps<"/links/[id]">) {
       <div key="period" className="flex flex-col gap-3">
         <PeriodNav id={id} periods={PERIODS} current={period} />
         {/* Anuncia o novo total a quem troca o período pelo leitor de tela. */}
-        <p role="status" className="text-lg font-semibold">
+        <p key="total" role="status" className="text-lg font-semibold">
           {clicksLabel(clicks)} nos últimos {period} dias
         </p>
       </div>

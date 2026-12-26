@@ -100,7 +100,7 @@ Levantadas com a skill `security-and-hardening`.
 | Uma URL com caracteres que mudam o terminal esconder o golpe de quem analisa | `show-link` mostra esses caracteres escritos |
 | Uma URL que imita outro site, com letras parecidas ou um `@` no meio | `show-link` mostra também o site que o navegador abre |
 | Reativar o link no meio da exclusão da conta | a exclusão mantém desativado todo link que sobra |
-| Voltar à versão anterior do sistema devolver o link ao golpista | desfazer a migration deixa os links bloqueados expirados e sem dono, de vez |
+| Voltar à versão anterior do sistema devolver o link ao golpista | desfazer a migration deixa os links bloqueados expirados e sem dono, de vez. As contas bloqueadas voltam a entrar, então é preciso anotar quais são antes |
 | Usar os comandos sem permissão | eles só rodam no servidor, com acesso ao banco. A API não tem nenhuma rota para isso |
 | Denúncias falsas para derrubar o link de alguém | nada é automático: uma pessoa decide, e dá para reativar |
 | O e-mail da conta aparecer onde não deve | só `show-link` o mostra, no terminal de quem administra |
@@ -114,6 +114,7 @@ Levantadas com a skill `security-and-hardening`.
 - Quem clica vai direto ao destino e não vê o linkurto, então pode não saber onde denunciar.
 - Alguém precisa ler as denúncias. Não há prazo nem aviso automático.
 - Uma conta bloqueada não consegue se excluir. A pessoa pede por e-mail, e quem administra a desbloqueia ou apaga os dados direto no banco.
+- O site que `show-link` mostra pode redirecionar para outro. Seguir o endereço faria o servidor abrir qualquer site. Por isso a denúncia pede o destino.
 - Quem criou um golpe pode excluir o link antes da análise, o que libera o código.
 - Se o link for desativado com a lista aberta, os botões continuam nela até a página ser recarregada. Tentar editar ou excluir mostra o motivo.
 - As telas foram conferidas com o axe, o teclado e os testes, mas não com um leitor de tela de verdade.
