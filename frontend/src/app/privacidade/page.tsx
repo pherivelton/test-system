@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ContactLink } from "../contact-link";
 
 export const metadata: Metadata = { title: "Privacidade" };
-
-// Fica gravado na página durante o build. Sem ele, ninguém teria como pedir a
-// exclusão dos próprios dados.
-const EMAIL = process.env.PRIVACY_EMAIL;
-if (!EMAIL) {
-  throw new Error("Defina PRIVACY_EMAIL (veja frontend/.env.example)");
-}
 
 export default function PrivacyPage() {
   return (
@@ -65,7 +59,7 @@ export default function PrivacyPage() {
         <p>
           Se ninguém confirmar o e-mail, a conta é apagada em até 8 dias depois
           de criada, ou em até 2 dias depois do último link enviado, o que vier
-          por último.
+          por último. Uma conta bloqueada por abuso continua guardada.
         </p>
       </section>
       <section>
@@ -86,19 +80,15 @@ export default function PrivacyPage() {
             Minha conta
           </Link>
           : os dados dela, os links e os registros de quem os abriu são apagados
-          na hora.
+          na hora. Um link desativado por abuso continua guardado, sem ligação com
+          a conta: ficam só o código, o endereço de destino e as datas, para
+          ninguém usar o mesmo código de novo.
         </p>
         <p>
           Se você abriu um link de outra pessoa, ou não consegue entrar na sua
-          conta, escreva para{" "}
-          <a
-            href={`mailto:${EMAIL}`}
-            className="font-medium break-all text-blue-700 underline underline-offset-4 dark:text-blue-400"
-          >
-            {EMAIL}
-          </a>
-          . Diga qual foi o link curto e quando você o abriu, para ser possível
-          achar os seus dados. Se for sobre a sua conta, escreva do e-mail dela.
+          conta, escreva para <ContactLink />. Diga qual foi o link curto e
+          quando você o abriu, para ser possível achar os seus dados. Se for
+          sobre a sua conta, escreva do e-mail dela.
         </p>
       </section>
     </main>

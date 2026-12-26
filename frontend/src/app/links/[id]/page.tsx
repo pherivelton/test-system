@@ -37,8 +37,16 @@ async function Stats({ params, searchParams }: PageProps<"/links/[id]">) {
   const { id } = await params;
   const { days } = await searchParams;
   const period = PERIODS.find((option) => String(option) === days) ?? 30;
-  const stats = await getLinkStats(id, period);
-  if (!stats) notFound();
+  const result = await getLinkStats(id, period);
+  if (!result) notFound();
+  if ("error" in result) {
+    return (
+      <p role="alert" className="text-red-700 dark:text-red-400">
+        {result.error}
+      </p>
+    );
+  }
+  const stats = result.data;
   const clicks = stats.days.reduce((sum, day) => sum + day.clicks, 0);
 
   return (

@@ -40,8 +40,16 @@ async function BackToStats({ params }: Pick<DevicesPageProps, "params">) {
 
 async function Devices({ params }: Pick<DevicesPageProps, "params">) {
   const { id } = await params;
-  const link = await getLinkDevices(id);
-  if (!link) notFound();
+  const result = await getLinkDevices(id);
+  if (!result) notFound();
+  if ("error" in result) {
+    return (
+      <p role="alert" className="text-red-700 dark:text-red-400">
+        {result.error}
+      </p>
+    );
+  }
+  const link = result.data;
   const { deviceCount, devices } = link;
 
   return (

@@ -1,6 +1,7 @@
 // Usado só no servidor do Next.js: o navegador nunca fala direto com a API.
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { contactEmail } from "./contact";
 
 const API_URL = process.env.API_URL ?? "http://localhost:3001";
 export const SESSION_COOKIE = "__Host-sid";
@@ -17,6 +18,8 @@ export type Link = {
   expiresAt: string | null;
   /** null: a URL ainda é a da criação. */
   urlChangedAt: string | null;
+  /** Quando quem administra o tirou do ar. null: está no ar. */
+  disabledAt: string | null;
 };
 
 export type LinkStats = {
@@ -172,20 +175,25 @@ export function listLinks(): Promise<Link[]> {
 export function getLinkStats(
   id: string,
   days: number,
-): Promise<LinkStats | null> {
+): Promise<Result<LinkStats> | null> {
   return getFromLink(id, "stats", `?days=${days}`);
 }
 
-export function getLinkDevices(id: string): Promise<LinkDevices | null> {
+export function getLinkDevices(
+  id: string,
+): Promise<Result<LinkDevices> | null> {
   return getFromLink(id, "devices");
 }
 
-/** Devolve null se o link não existe ou é de outra pessoa. */
+/**
+ * Devolve null se o link não existe ou é de outra pessoa, e o erro quando a conta
+ * passou do limite de consultas. Os outros são lançados.
+ */
 async function getFromLink<T>(
   id: string,
   resource: "stats" | "devices",
   query = "",
-): Promise<T | null> {
+): Promise<Result<T> | null> {
   // O id vem do endereço da página e não pode mudar o caminho da URL.
   if (!/^\d+$/.test(id)) return null;
   const path = `/links/${id}/${resource}`;
@@ -193,10 +201,10 @@ async function getFromLink<T>(
   redirectIfSignedOut(response);
   // 400: o número é maior do que um id pode ser.
   if (response.status === 404 || response.status === 400) return null;
-  if (!response.ok) {
+  if (!response.ok && response.status !== 429) {
     throw new Error(`GET ${path} respondeu ${response.status}`);
   }
-  return response.json();
+  return toResult(response, "Não foi possível carregar o link.");
 }
 
 export function shortUrl(code: string): string {
@@ -225,13 +233,14 @@ export async function updateLink(
   return toResult(response, "Não foi possível salvar o link.");
 }
 
-/** Diz se o link não existe mais, mesmo que outra aba já o tenha excluído. */
-export async function deleteLink(id: number): Promise<boolean> {
+/** Se outra aba já o excluiu, também deu certo. */
+export async function deleteLink(id: number): Promise<Result<undefined>> {
   // Number: o id chega do navegador e não pode mudar o caminho da URL.
   const path = `/links/${Number(id)}`;
   const response = await tryRequest(path, { method: "DELETE" });
   redirectIfSignedOut(response);
-  return response !== null && (response.ok || response.status === 404);
+  if (response?.status === 404) return { data: undefined };
+  return toResult(response, "Não foi possível excluir o link.");
 }
 
 /**
@@ -302,6 +311,12 @@ async function toResult<T>(
         ? undefined
         : await response.json(),
     } as { data: T };
+  }
+  // O navegador nunca chama a API, então só uma conta bloqueada recebe 403.
+  if (response?.status === 403) {
+    return {
+      error: `Esta conta foi bloqueada. Para contestar, escreva para ${contactEmail()}.`,
+    };
   }
   if (response && [400, 401, 409, 429].includes(response.status)) {
     const { message } = (await response.json()) as {

@@ -137,11 +137,7 @@ export async function updateLinkAction(
 export async function deleteLinkAction(
   id: number,
 ): Promise<{ error: string } | undefined> {
-  if (!(await deleteLink(id))) {
-    return {
-      error:
-        "Não foi possível excluir o link. Confira se o backend está no ar e tente de novo.",
-    };
-  }
+  const result = await deleteLink(id);
+  if ("error" in result) return result;
   refresh();
 }
