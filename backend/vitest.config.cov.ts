@@ -8,7 +8,8 @@ export default mergeConfig(e2e, {
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      // main.ts e data-source.ts só rodam fora dos testes; migrations são geradas.
+      // main.ts só roda fora dos testes; data-source.ts é só configuração, e as
+      // migrations são geradas.
       exclude: ['src/**/*.spec.ts', 'src/main.ts', 'src/database/**'],
       reporter: ['text', 'lcov'],
       // O valor medido em 24/12/2026 é 100%; 0,5 ponto é a folga (CONSTRAINTS.md).

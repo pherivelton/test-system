@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const DATABASE_URL =
+export const DATABASE_URL =
   process.env.TEST_DATABASE_URL ??
   "postgres://encurtador:encurtador@localhost:5432/encurtador_test";
 

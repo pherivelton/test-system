@@ -66,7 +66,7 @@ Nenhuma mudança. A exclusão apaga os links antes da conta, em uma transação,
 | Trocar também o cookie de quem fez a troca | se o invasor copiou esse cookie, encerrar só as outras sessões não o expulsaria |
 | Apagar as sessões na mesma transação que grava a senha, e não com `SessionService.revokeAll()` | se apagar as sessões falhasse depois, a senha já teria mudado e o invasor continuaria na conta. Quem trocou recebe em seguida uma sessão nova, com `SignInService.signIn()` |
 | `POST` para excluir, e não `DELETE` | a senha vai no corpo, e alguns servidores no caminho descartam o corpo de um `DELETE` |
-| Excluir a conta apaga também os links | é o que se espera de "excluir meus dados". Sem dono, eles continuariam abrindo sem ninguém para corrigi-los |
+| Excluir a conta apaga também os links | é o que se espera de "excluir meus dados". Sem dono, eles continuariam abrindo sem ninguém para corrigi-los. Depois, o [PRD 0013](0013-controle-de-abuso.md) passou a manter os desativados por abuso, sem dono |
 | Apagar os links explicitamente, sem mudar a chave estrangeira | o [PRD 0013](0013-controle-de-abuso.md) precisa que um link desativado por abuso continue existindo sem dono |
 | Travar a linha da conta no começo da exclusão | sem isso, um link criado no mesmo instante ficaria no ar sem dono |
 

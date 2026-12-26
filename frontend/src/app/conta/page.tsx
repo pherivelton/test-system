@@ -39,7 +39,8 @@ async function Account() {
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">Excluir a conta</h2>
         <p className="text-zinc-600 dark:text-zinc-400">
-          Apaga a conta e todos os seus links, que param de funcionar.
+          Apaga a conta e os seus links, que param de funcionar. Um link
+          desativado por abuso continua guardado, sem ligação com a conta.
         </p>
         <DeleteAccount />
       </section>

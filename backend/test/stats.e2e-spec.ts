@@ -285,6 +285,31 @@ describe('Estatísticas (e2e)', () => {
     expect(other.body).toEqual(missing.body);
   });
 
+  it('a conta faz 60 consultas por minuto, somando estatísticas e aparelhos', async () => {
+    const query = (resource: string, person = ana) =>
+      person.get(`/links/${link.id}/${resource}`);
+    try {
+      for (let i = 0; i < 30; i++) {
+        await query('stats').expect(200);
+        await query('devices').expect(200);
+      }
+
+      for (const resource of ['stats', 'devices']) {
+        const { body } = await query(resource).expect(429);
+        expect(body.message).toBe(
+          'Muitas consultas em pouco tempo. Espere 1 minuto e tente de novo',
+        );
+      }
+      await ana.get('/links').expect(200);
+      await query('stats', ze).expect(404); // Passou do limite: só não é dela.
+
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+      await query('devices').expect(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sem login responde 401', async () => {
     await request(app.getHttpServer())
       .get(`/links/${link.id}/stats`)

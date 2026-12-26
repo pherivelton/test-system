@@ -14,6 +14,9 @@ test("abre sem login, a partir da página de entrar", async ({ page }) => {
   await expect(main).toContainText("endereço IP");
   await expect(main).toContainText("em até 31 dias");
   await expect(main).toContainText("Se ninguém confirmar o e-mail");
+  await expect(main).toContainText(
+    "Um link desativado por abuso continua guardado, sem ligação com a conta",
+  );
   await expect(main.getByRole("link", { name: "Minha conta" })).toHaveAttribute(
     "href",
     "/conta",
@@ -33,9 +36,11 @@ test("com login, continua aberta e com o link em todas as páginas", async ({
 
   for (const path of ["/", "/links/abc", "/links/abc/aparelhos", "/privacidade"]) {
     await page.goto(path);
-    await expect(
-      page.getByRole("contentinfo").getByRole("link", { name: "Privacidade" }),
-    ).toBeVisible();
+    for (const name of ["Privacidade", "Denunciar um link"]) {
+      await expect(
+        page.getByRole("contentinfo").getByRole("link", { name }),
+      ).toBeVisible();
+    }
   }
   await expect(page).toHaveURL("/privacidade");
 });

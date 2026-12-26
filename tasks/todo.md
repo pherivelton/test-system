@@ -152,48 +152,48 @@ Depende de: 16.
 
 ## PR 5: Controle de abuso (PRD 0013)
 
-### [ ] 18. Limites por conta (S)
+### [x] 18. Limites por conta (S)
 
-- [ ] O 31º link criado em 1 hora responde 429, e a tela mantém o que foi digitado. Dados inválidos não contam, e 40 pedidos simultâneos criam exatamente 30.
-- [ ] A 61ª consulta de estatísticas e aparelhos em 1 minuto responde 429, e a tela diz para esperar.
-- [ ] Uma conta não gasta o limite da outra.
+- [x] O 31º link criado em 1 hora responde 429, e a tela mantém o que foi digitado. Dados inválidos não contam, e 40 pedidos simultâneos criam exatamente 30.
+- [x] A 61ª consulta de estatísticas e aparelhos em 1 minuto responde 429, e a tela diz para esperar.
+- [x] Uma conta não gasta o limite da outra.
 
 Depende de: PR 4. Arquivos: `backend/src/links/links.controller.ts`, `backend/test/`, `frontend/src/lib/api.ts`, páginas de `frontend/src/app/links/`, `frontend/e2e/`.
 
-### [ ] 19. Link desativado na API (M)
+### [x] 19. Link desativado na API (M)
 
-- [ ] O link responde 410, não conta nem registra nada. Editar e excluir respondem 409.
-- [ ] Ninguém consegue usar o código de novo, nem depois de a conta ser excluída. Aí sobram só o código, a URL e as datas.
-- [ ] Reativar devolve o link com os números de antes. Um link sem dono não pode ser reativado.
+- [x] O link responde 410, não conta nem registra nada. Editar e excluir respondem 409.
+- [x] Ninguém consegue usar o código de novo, nem depois de a conta ser excluída. Aí sobram só o código, a URL e as datas.
+- [x] Reativar devolve o link com os números de antes. Um link sem dono não pode ser reativado.
 
 Depende de: 18. Arquivos: `link.entity.ts`, `links.service.ts` e `link-unavailable.filter.ts`, em `backend/src/links/`, `users.service.ts`, migration, `backend/test/`.
 
-### [ ] 20. Conta bloqueada na API (M)
+### [x] 20. Conta bloqueada na API (M)
 
-- [ ] As sessões são apagadas e não voltam no desbloqueio, e entrar com a senha certa responde 403. Todos os links da conta respondem 410.
-- [ ] Confirmar o e-mail e recuperar a senha não dão acesso, e a limpeza não apaga a conta. Uma exclusão em andamento também não.
-- [ ] Desbloquear devolve tudo, menos os links desativados um a um.
+- [x] As sessões são apagadas e não voltam no desbloqueio, e entrar com a senha certa responde 403. Todos os links da conta respondem 410.
+- [x] Confirmar o e-mail e recuperar a senha não dão acesso, e a limpeza não apaga a conta. Uma exclusão em andamento também não.
+- [x] Desbloquear devolve tudo, menos os links desativados um a um.
 
 Depende de: 19. Arquivos: `user.entity.ts`, `users.service.ts` e `auth.controller.ts`, em `backend/src/auth/`, `links.service.ts`, migration, `backend/test/`.
 
-### [ ] 21. Comandos (M)
+### [x] 21. Comandos (M)
 
-- [ ] `npm run moderate --` com `show-link`, `disable-link`, `enable-link`, `disable-account` e `enable-account` faz o que o PRD diz.
-- [ ] Argumento errado ou inexistente mostra uma mensagem clara, não muda nada e termina com erro. Repetir não muda a data, e caracteres de controle na URL aparecem escritos.
+- [x] `npm run moderate --` com `show-link`, `disable-link`, `enable-link`, `disable-account` e `enable-account` faz o que o PRD diz.
+- [x] Argumento errado ou inexistente mostra uma mensagem clara, não muda nada e termina com erro. Repetir não muda a data, e caracteres de controle na URL aparecem escritos.
 
 Depende de: 20. Arquivos: `backend/src/moderate.ts`, `backend/package.json`, `backend/test/`.
 
-### [ ] 22. Telas (M)
+### [x] 22. Telas (M)
 
-- [ ] A lista mostra o link desativado com o contato, sem "Editar" nem "Excluir". Quem entra em uma conta bloqueada vê o contato.
-- [ ] `/denunciar` abre sem login, diz o que enviar, e o rodapé e a página de link desativado levam a ela. `denunciar` e `privacidade` ficam reservados.
-- [ ] As telas passam no axe, no teclado e em 360 px.
+- [x] A lista mostra o link desativado com o contato, sem "Editar" nem "Excluir". Quem entra em uma conta bloqueada vê o contato.
+- [x] `/denunciar` abre sem login, diz o que enviar, e o rodapé e a página de link desativado levam a ela. `denunciar` e `privacidade` ficam reservados.
+- [x] As telas passam no axe, no teclado e em 360 px.
 
 Depende de: 20. Arquivos: `frontend/src/app/denunciar/`, `link-list.tsx`, `layout.tsx`, `frontend/src/lib/api.ts`, `frontend/e2e/`.
 
-### [ ] 23. Entrega (S)
+### [x] 23. Entrega (S)
 
-- [ ] README com os comandos, `AGENTS.md`, `/privacidade`, PRD 0010 e pendências do PRD 0007 atualizados. PRD 0013 entregue, e PR aberto.
+- [x] README com os comandos, `AGENTS.md`, `/privacidade`, PRD 0010 e pendências do PRD 0007 atualizados. PRD 0013 entregue, e PR aberto.
 
 Depende de: 18 a 22.
 

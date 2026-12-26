@@ -1,7 +1,7 @@
 import { PasswordHasher } from '@nestjs/authentication';
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { Link } from '../links/link.entity.js';
 import { Session } from './session.entity.js';
 import { User } from './user.entity.js';
@@ -23,8 +23,8 @@ export class UsersService {
 
   /**
    * Cria a conta, ou troca a senha de uma ainda não confirmada. Devolve null se
-   * ela já foi confirmada, e nada muda. É um comando só porque ela pode ser
-   * confirmada no mesmo instante.
+   * ela já foi confirmada ou está bloqueada, e nada muda. É um comando só porque
+   * ela pode ser confirmada no mesmo instante.
    */
   async register(rawEmail: string, password: string): Promise<Account | null> {
     const email = rawEmail.toLowerCase();
@@ -33,7 +33,7 @@ export class UsersService {
       const [account] = await this.users.query<Account[]>(
         `INSERT INTO users (email, "passwordHash") VALUES ($1, $2)
           ON CONFLICT (email) DO UPDATE SET "passwordHash" = EXCLUDED."passwordHash"
-          WHERE users."emailVerifiedAt" IS NULL
+          WHERE users."emailVerifiedAt" IS NULL AND users."disabledAt" IS NULL
           RETURNING id, email`,
         [email, passwordHash],
       );
@@ -52,11 +52,15 @@ export class UsersService {
         email: true,
         passwordHash: true,
         emailVerifiedAt: true,
+        disabledAt: true,
       },
     });
   }
 
-  /** A conta, ou null se ela não existir, não estiver confirmada ou a senha estiver errada. */
+  /**
+   * A conta, ou null se ela não existir, não estiver confirmada ou a senha
+   * estiver errada. Só com a senha certa, um erro diz que ela está bloqueada.
+   */
   async verify(rawEmail: string, password: string): Promise<Account | null> {
     const user = await this.findWithHash(rawEmail);
     // Sem conta, confere um hash falso: responder mais rápido revelaria quais
@@ -65,9 +69,9 @@ export class UsersService {
       password,
       user?.passwordHash,
     );
-    return user?.emailVerifiedAt && valid
-      ? { id: user.id, email: user.email }
-      : null;
+    if (!user || !valid) return null;
+    if (user.disabledAt) throw accountDisabled();
+    return user.emailVerifiedAt ? { id: user.id, email: user.email } : null;
   }
 
   /**
@@ -90,7 +94,7 @@ export class UsersService {
   async confirmEmail(id: number, passwordHash: string): Promise<boolean> {
     try {
       const { affected } = await this.users.update(
-        { id, passwordHash },
+        { id, passwordHash, disabledAt: IsNull() },
         CONFIRMED,
       );
       return Boolean(affected);
@@ -113,7 +117,7 @@ export class UsersService {
       return await this.users.manager.transaction(async (manager) => {
         const { affected } = await manager.update(
           User,
-          { id, passwordHash: expectedHash },
+          { id, passwordHash: expectedHash, disabledAt: IsNull() },
           { passwordHash, ...CONFIRMED },
         );
         if (!affected) return false;
@@ -125,7 +129,10 @@ export class UsersService {
     }
   }
 
-  /** Apaga a conta e tudo o que é dela. Devolve false se a senha estiver errada. */
+  /**
+   * Apaga a conta e tudo o que é dela, menos os links desativados. Devolve false
+   * se a senha estiver errada.
+   */
   async delete(id: number, password: string): Promise<boolean> {
     const passwordHash = await this.verifiedHash(id, password);
     if (!passwordHash) return false;
@@ -134,10 +141,11 @@ export class UsersService {
       // sobrar sem dono. A senha pode ter mudado enquanto era conferida.
       const user = await manager.findOne(User, {
         where: { id },
-        select: { id: true, passwordHash: true },
+        select: { id: true, passwordHash: true, disabledAt: true },
         lock: { mode: 'pessimistic_write' },
       });
       if (user?.passwordHash !== passwordHash) return false;
+      if (user.disabledAt) throw accountDisabled();
       await manager.delete(Session, { userId: String(id) });
       // As falhas guardam o código do link, que a pessoa pode ter escolhido.
       await manager.query(
@@ -145,32 +153,58 @@ export class UsersService {
           (SELECT code FROM links WHERE "userId" = $1)`,
         [id],
       );
-      await manager.delete(Link, { userId: id }); // leva os cliques e aparelhos
+      // Leva os cliques e aparelhos.
+      await manager.delete(Link, { userId: id, disabledAt: IsNull() });
+      // Os que sobraram estão desativados: apagá-los liberaria os códigos. Um que
+      // foi reativado agora voltaria ao ar sem ninguém para excluí-lo.
+      await manager.update(
+        Link,
+        { userId: id },
+        { clicks: 0, disabledAt: () => 'COALESCE("disabledAt", now())' },
+      );
+      // Eles ficam sem dono quando a conta sai, e nada diz quem os abriu. Só agora,
+      // para incluir um clique que estava em andamento.
+      for (const table of ['clicks', 'link_devices']) {
+        await manager.query(
+          `DELETE FROM ${table} WHERE "linkId" IN
+            (SELECT id FROM links WHERE "userId" = $1)`,
+          [id],
+        );
+      }
       await manager.delete(User, { id });
       return true;
     });
   }
 
-  /** O hash que está no banco, se a senha for a dele. */
+  /**
+   * O hash que está no banco, se a senha for a dele. Só com a senha certa, um
+   * erro diz que a conta está bloqueada.
+   */
   async verifiedHash(id: number, password: string): Promise<string | null> {
     const user = await this.users.findOne({
       where: { id },
-      select: { id: true, passwordHash: true },
+      select: { id: true, passwordHash: true, disabledAt: true },
     });
     const valid = await this.passwordHasher.verify(
       password,
       user?.passwordHash,
     );
-    return user && valid ? user.passwordHash : null;
+    if (!user || !valid) return null;
+    if (user.disabledAt) throw accountDisabled();
+    return user.passwordHash;
   }
 
+  /** Uma conta bloqueada é como se não existisse: nenhuma sessão dela vale. */
   findById(id: number): Promise<Account | null> {
     return this.users.findOne({
-      where: { id },
+      where: { id, disabledAt: IsNull() },
       select: { id: true, email: true },
     });
   }
 }
+
+const accountDisabled = () =>
+  new ForbiddenException('Esta conta foi bloqueada');
 
 /** O log mostra os parâmetros da consulta, e um deles é o hash da senha. */
 function withoutParameters(error: unknown): Error {

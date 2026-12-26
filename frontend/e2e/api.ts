@@ -1,9 +1,11 @@
+import { execFile } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import { API, API_FORA_DO_AR } from "../playwright.config";
+import { API, API_FORA_DO_AR, DATABASE_URL } from "../playwright.config";
 
 export const PASSWORD = "Senha-de-teste-1";
 
@@ -145,6 +147,14 @@ export async function createLink(
   });
   expect(response.status).toBe(201);
   return (await response.json()) as { id: number; code: string };
+}
+
+/** Roda um comando de quem administra, como `npm run moderate`. Lança se ele falhar. */
+export async function moderate(command: string, target: string) {
+  await promisify(execFile)("node", ["dist/moderate.js", command, target], {
+    cwd: join(__dirname, "../../backend"),
+    env: { ...process.env, DATABASE_URL },
+  });
 }
 
 /** A API não aceita uma validade no passado, então espera o link expirar. */

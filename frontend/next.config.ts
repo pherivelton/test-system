@@ -15,6 +15,9 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // Gravado no build: a lista e a entrada também o mostram, e não só as páginas
+  // prontas.
+  env: { PRIVACY_EMAIL: process.env.PRIVACY_EMAIL },
   poweredByHeader: false,
   headers: async () => [
     {

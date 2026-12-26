@@ -49,7 +49,8 @@ export class PasswordRecovery extends PasswordResetHandler {
 
   async findUser(email: string): Promise<PasswordResetAccount | null> {
     const user = await this.users.findWithHash(email);
-    if (!user) return null;
+    // Bloqueada, a conta é como se não existisse: nada é enviado nem muda.
+    if (!user || user.disabledAt) return null;
     const checked = this.checked.getStore();
     if (checked) checked.passwordHash = user.passwordHash;
     return {

@@ -9,6 +9,7 @@ import {
   createLink,
   emptyList,
   linkSentTo,
+  moderate,
   newAddress,
   newEmail,
   PASSWORD,
@@ -360,6 +361,48 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(
         page.getByRole("heading", { name: "Este link expirou" }),
       ).toBeVisible();
+      await expectAccessible(page);
+    });
+
+    test("link desativado, na lista e ao abrir", async ({ page }) => {
+      const { code } = await createLink(page, "https://nestjs.com/");
+      await moderate("disable-link", code);
+      await page.goto("/");
+      await expect(page.getByText(/^Desativado em/)).toBeVisible();
+      await expectAccessible(page);
+
+      await page.goto(`${API}/${code}`);
+      await expect(
+        page.getByRole("heading", { name: "Este link foi desativado" }),
+      ).toBeVisible();
+      await expectAccessible(page);
+    });
+
+    test("/entrar, com a conta bloqueada", async ({ page, request }) => {
+      const email = await createAccount(request);
+      await moderate("disable-account", email);
+      await page.context().clearCookies();
+      await page.goto("/entrar");
+      await page.getByRole("textbox", { name: "E-mail" }).fill(email);
+      await page.getByRole("textbox", { name: "Senha" }).fill(PASSWORD);
+      await page.getByRole("button", { name: "Entrar" }).click();
+      await expect(page.getByText(/^Esta conta foi bloqueada/)).toBeVisible();
+      await expectAccessible(page);
+    });
+
+    test("/denunciar", async ({ page }) => {
+      await page.goto("/denunciar");
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expectAccessible(page);
+    });
+
+    test("estatísticas, com o aviso de esperar", async ({ page }) => {
+      const { id } = await createLink(page, "https://nestjs.com/");
+      await Promise.all(
+        Array.from({ length: 60 }, () => api(page, `/links/${id}/stats`)),
+      );
+      await page.goto(`/links/${id}`);
+      await expect(page.getByText(/^Muitas consultas/)).toBeVisible();
       await expectAccessible(page);
     });
 

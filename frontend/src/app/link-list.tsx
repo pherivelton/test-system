@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listLinks, shortUrl } from "@/lib/api";
 import { clicksLabel } from "@/lib/clicks-label";
+import { ContactLink } from "./contact-link";
 import { CopyButton } from "./copy-button";
 import { DeleteButton } from "./delete-link";
 import { EditButton } from "./edit-link";
@@ -44,6 +45,13 @@ export async function LinkList() {
             </p>
           )}
           {link.expiresAt && <Expiry date={link.expiresAt} />}
+          {link.disabledAt && (
+            <p className="text-sm font-medium text-red-700 dark:text-red-400">
+              Desativado em <LocalTime date={link.disabledAt} /> por quem
+              administra o linkurto. O link não abre mais. Para contestar, escreva
+              para <ContactLink />.
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <CopyButton text={shortUrl(link.code)} />
             <Link
@@ -53,21 +61,26 @@ export async function LinkList() {
             >
               Estatísticas
             </Link>
-            <EditButton
-              link={{
-                id: link.id,
-                shortUrl: shortUrl(link.code),
-                url: link.url,
-                expiresAt: link.expiresAt,
-              }}
-            />
-            <DeleteButton
-              link={{
-                id: link.id,
-                shortUrl: shortUrl(link.code),
-                url: link.url,
-              }}
-            />
+            {/* A API os recusaria: excluir liberaria o código. */}
+            {!link.disabledAt && (
+              <>
+                <EditButton
+                  link={{
+                    id: link.id,
+                    shortUrl: shortUrl(link.code),
+                    url: link.url,
+                    expiresAt: link.expiresAt,
+                  }}
+                />
+                <DeleteButton
+                  link={{
+                    id: link.id,
+                    shortUrl: shortUrl(link.code),
+                    url: link.url,
+                  }}
+                />
+              </>
+            )}
           </div>
         </li>
       ))}

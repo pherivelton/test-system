@@ -32,7 +32,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <FocusHeading />
         </Suspense>
         {children}
-        <footer className="mx-auto mt-auto w-full max-w-2xl px-4 py-6 text-sm">
+        <footer className="mx-auto mt-auto flex w-full max-w-2xl flex-wrap gap-x-4 gap-y-2 px-4 py-6 text-sm">
+          <Link
+            href="/denunciar"
+            className="text-zinc-600 underline underline-offset-4 dark:text-zinc-400"
+          >
+            Denunciar um link
+          </Link>
           <Link
             href="/privacidade"
             className="text-zinc-600 underline underline-offset-4 dark:text-zinc-400"

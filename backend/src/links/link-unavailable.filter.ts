@@ -4,10 +4,13 @@ import {
   NotFoundException,
   type ArgumentsHost,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { BaseExceptionFilter } from '@nestjs/core';
 import type { Request, Response } from 'express';
+import type { Env } from '../config/env.js';
+import { LinkDisabledException } from './link-disabled.exception.js';
 
-// Textos fixos: nada do endereço entra na página.
+// Nada do pedido nem do link entra nas páginas.
 const NOT_FOUND_PAGE = page(
   'Link não encontrado',
   'Este link não existe',
@@ -18,6 +21,12 @@ const EXPIRED_PAGE = page(
   'Este link expirou',
   'O prazo definido por quem criou o link já acabou. Se você ainda precisa dele, peça um novo a quem o enviou.',
 );
+const disabledPage = (reportUrl: string) =>
+  page(
+    'Link desativado',
+    'Este link foi desativado',
+    `Quem administra o linkurto tirou este link do ar. <a href="${reportUrl}">Veja como denunciar um link ou contestar um bloqueio</a>.`,
+  );
 
 function page(title: string, heading: string, text: string): string {
   return `<!doctype html>
@@ -28,7 +37,7 @@ function page(title: string, heading: string, text: string): string {
     <title>${title} · linkurto</title>
     <style>
       :root { color-scheme: light dark; }
-      body { max-width: 32rem; margin: 4rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; line-height: 1.5; }
+      body { background: Canvas; color: CanvasText; max-width: 32rem; margin: 4rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; line-height: 1.5; }
     </style>
   </head>
   <body>
@@ -44,6 +53,10 @@ function page(title: string, heading: string, text: string): string {
 /** Mostra uma página a quem abre o link no navegador; os demais recebem JSON. */
 @Catch(NotFoundException, GoneException)
 export class LinkUnavailableFilter extends BaseExceptionFilter {
+  constructor(private readonly config: ConfigService<Env, true>) {
+    super();
+  }
+
   override catch(
     exception: NotFoundException | GoneException,
     host: ArgumentsHost,
@@ -57,11 +70,17 @@ export class LinkUnavailableFilter extends BaseExceptionFilter {
       response
         .status(exception.getStatus())
         .type('html')
-        .send(
-          exception instanceof GoneException ? EXPIRED_PAGE : NOT_FOUND_PAGE,
-        );
+        .send(this.pageFor(exception));
     } else {
       super.catch(exception, host);
     }
+  }
+
+  private pageFor(exception: NotFoundException | GoneException): string {
+    if (exception instanceof LinkDisabledException) {
+      const webUrl = this.config.get('WEB_URL', { infer: true });
+      return disabledPage(new URL('/denunciar', webUrl).href);
+    }
+    return exception instanceof GoneException ? EXPIRED_PAGE : NOT_FOUND_PAGE;
   }
 }
