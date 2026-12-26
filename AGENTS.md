@@ -89,6 +89,7 @@ Só use a pedido da pessoa responsável pelo projeto:
 - `doubt-driven-development`: chama um agente a cada decisão e oferece enviar o código para outra IA.
 - `shipping-and-launch` e `observability-and-instrumentation`: são para a etapa de publicação na internet. Hoje o uso é local.
 - `browser-testing-with-devtools`: precisa de um MCP que não está configurado. Aqui, quem testa no navegador é o Playwright.
+- `security-audit`, da [Cloudflare](https://github.com/cloudflare/security-audit-skill): só para auditar o projeto inteiro, por exemplo antes de publicar na internet. Não é do plugin: cada pessoa instala no próprio computador. Uma auditoria usa dezenas de agentes, então mostre antes a estimativa do `advise.cjs` e espere o OK. Guarde o relatório fora do repositório. Nos PRs, quem revisa a segurança continua sendo o `security-auditor`.
 
 ## Sessões
 
