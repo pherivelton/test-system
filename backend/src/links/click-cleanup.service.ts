@@ -53,6 +53,7 @@ export class ClickCleanupService
     await this.deleteOld(EmailToken, { expiresAt: olderThan('0 days') });
     await this.deleteOld(User, {
       emailVerifiedAt: IsNull(),
+      disabledAt: IsNull(), // Uma bloqueada fica, para o e-mail não ficar livre.
       createdAt: olderThan('7 days'),
       // Quem repetiu o cadastro agora ainda pode ter um link que vale.
       id: Raw(

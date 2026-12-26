@@ -16,11 +16,19 @@ import { ClickFailure } from './click-failure.entity.js';
 import { Click } from './click.entity.js';
 import { DevicesService, type Visitor } from './devices.service.js';
 import { CODE_PATTERN, generateCode } from './generate-code.js';
+import { LinkDisabledException } from './link-disabled.exception.js';
 import { Link } from './link.entity.js';
 import { linkNotFound } from './link-not-found.js';
 import type { CreateLink, UpdateLink } from './links.schemas.js';
 
 const MAX_ATTEMPTS = 5;
+
+// Vai no próprio comando que abre, muda ou apaga o link: conferir antes deixaria
+// um bloqueio passar no meio. "id" e o segundo "disabledAt" são da conta.
+const NOT_DISABLED = Raw(
+  (disabledAt) => `${disabledAt} IS NULL AND NOT EXISTS
+    (SELECT 1 FROM users WHERE id = "userId" AND "disabledAt" IS NOT NULL)`,
+);
 
 @Injectable()
 export class LinksService {
@@ -76,20 +84,24 @@ export class LinksService {
             'CASE WHEN url = :newUrl THEN "urlChangedAt" ELSE now() END',
         }),
       })
-      .where({ id, userId })
+      .where({ id, userId, disabledAt: NOT_DISABLED })
       .setParameter('newUrl', changes.url)
       .returning('*')
       .execute();
     const [row] = raw as Link[];
-    if (!row) throw linkNotFound();
+    if (!row) throw await this.notChanged(id, userId);
     const { userId: _, ...link } = row;
     return link;
   }
 
   /** O link de outra pessoa dá o mesmo 404 de um que não existe. */
   async remove(id: number, userId: number): Promise<void> {
-    const { affected } = await this.links.delete({ id, userId });
-    if (!affected) throw linkNotFound();
+    const { affected } = await this.links.delete({
+      id,
+      userId,
+      disabledAt: NOT_DISABLED,
+    });
+    if (!affected) throw await this.notChanged(id, userId);
   }
 
   async getUrl(code: string): Promise<string> {
@@ -164,10 +176,21 @@ export class LinksService {
     }
   }
 
-  /** Por que o código não abre: o link expirou ou não existe. */
+  /** Por que o link não pôde ser editado nem excluído. */
+  private async notChanged(id: number, userId: number): Promise<HttpException> {
+    return (await this.links.existsBy({ id, userId }))
+      ? new ConflictException(
+          'Este link foi desativado por quem administra o linkurto e não pode ser editado nem excluído',
+        )
+      : linkNotFound();
+  }
+
+  /** Por que o código não abre: o link foi desativado, expirou ou não existe. */
   private async unavailable(code: string): Promise<HttpException> {
+    if (await this.links.existsBy({ code, disabledAt: NOT_DISABLED }))
+      return new GoneException('Link expirado');
     return (await this.links.existsBy({ code }))
-      ? new GoneException('Link expirado')
+      ? new LinkDisabledException()
       : linkNotFound();
   }
 }
@@ -175,8 +198,12 @@ export class LinksService {
 /** O prazo é sempre comparado com o relógio do banco, e não com o da API. */
 function activeLink(code: string): FindOptionsWhere<Link>[] {
   return [
-    { code, expiresAt: IsNull() },
-    { code, expiresAt: Raw((column) => `${column} > now()`) },
+    { code, disabledAt: NOT_DISABLED, expiresAt: IsNull() },
+    {
+      code,
+      disabledAt: NOT_DISABLED,
+      expiresAt: Raw((column) => `${column} > now()`),
+    },
   ];
 }
 

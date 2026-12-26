@@ -65,6 +65,7 @@ describe('Links (e2e)', () => {
       createdAt: expect.any(String),
       expiresAt: null,
       urlChangedAt: null,
+      disabledAt: null,
     });
   });
 
@@ -76,6 +77,56 @@ describe('Links (e2e)', () => {
     ['caractere nulo', { url: 'https://a.com/\0' }],
   ])('rejeita com 400: %s', async (_, body) => {
     await ana.post('/links').send(body).expect(400);
+  });
+
+  describe('limite de criação', () => {
+    const create = (body: object = { url: 'https://nestjs.com' }) =>
+      ana.post('/links').send(body);
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('de 40 pedidos ao mesmo tempo, cria 30, e só essa conta espera', async () => {
+      // Um pedido inválido não gasta o limite.
+      for (const body of [{}, { url: 'nestjs' }])
+        await create(body).expect(400);
+
+      const responses = await Promise.all(
+        Array.from({ length: 40 }, () => create()),
+      );
+
+      const refused = responses.filter(({ status }) => status === 429);
+      expect(refused).toHaveLength(10);
+      expect(refused[0].body.message).toBe(
+        'Você já criou 30 links na última hora. Espere um pouco e tente de novo',
+      );
+      const { body: links } = await ana.get('/links').expect(200);
+      expect(links).toHaveLength(30);
+      const { id, code } = (links as Link[])[0];
+      await ana
+        .patch(`/links/${id}`)
+        .send({ url: 'https://a.com' })
+        .expect(200);
+      await request(app.getHttpServer()).get(`/${code}`).expect(302);
+      await ana.delete(`/links/${id}`).expect(204);
+      // Excluir não devolve a vez.
+      await create().expect(429);
+      await createLink('https://nestjs.com', ze);
+    });
+
+    it('um código já usado conta, e uma hora depois dá para criar de novo', async () => {
+      const taken = { url: 'https://nestjs.com', code: 'promo' };
+      await create(taken).expect(201);
+      for (let i = 1; i < 30; i++) await create(taken).expect(409);
+      await create().expect(429);
+
+      const now = Date.now();
+      vi.useFakeTimers({ toFake: ['Date'], now: now + 59 * 60_000 });
+      await create().expect(429);
+      vi.setSystemTime(now + 60 * 60_000);
+      await create().expect(201);
+    });
   });
 
   describe('código próprio', () => {
@@ -133,10 +184,12 @@ describe('Links (e2e)', () => {
       'confirmar-email',
       'conta',
       'criar-conta',
+      'denunciar',
       'entrar',
       'esqueci-a-senha',
       'login',
       'nova-senha',
+      'privacidade',
       'senha',
       'suporte',
     ])(

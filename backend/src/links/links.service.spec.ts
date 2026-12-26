@@ -14,7 +14,12 @@ const duplicatedCode = new QueryFailedError(
 );
 
 describe('LinksService', () => {
-  const repository = { create: vi.fn(), save: vi.fn(), delete: vi.fn() };
+  const repository = {
+    create: vi.fn(),
+    save: vi.fn(),
+    delete: vi.fn(),
+    existsBy: vi.fn(),
+  };
   let service: LinksService;
 
   beforeEach(async () => {
@@ -69,6 +74,7 @@ describe('LinksService', () => {
 
   it('responde 404 ao excluir um link que não existe', async () => {
     repository.delete.mockResolvedValue({ affected: 0 });
+    repository.existsBy.mockResolvedValue(false);
 
     await expect(service.remove(1, 1)).rejects.toThrow(NotFoundException);
   });

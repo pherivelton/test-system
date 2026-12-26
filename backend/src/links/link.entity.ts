@@ -35,7 +35,12 @@ export class Link {
   @Column({ type: 'timestamptz', nullable: true })
   urlChangedAt: Date | null;
 
-  // Vazio nos links criados antes do login, que só redirecionam.
+  // Vazio: no ar. Quem o muda é o comando de moderação (src/moderate.ts).
+  @Column({ type: 'timestamptz', nullable: true })
+  disabledAt: Date | null;
+
+  // Vazio nos links criados antes do login, que só redirecionam, e nos
+  // desativados de uma conta excluída.
   // Fora das consultas comuns: a dona do link já sabe quem é.
   @Index()
   @Column({ type: 'integer', nullable: true, select: false })

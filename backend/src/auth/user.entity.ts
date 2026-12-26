@@ -22,6 +22,11 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   emailVerifiedAt: Date | null;
 
+  // Vazio: em uso. Bloqueada, a conta não entra, e os links dela não abrem. Quem
+  // o muda é o comando de moderação (src/moderate.ts).
+  @Column({ type: 'timestamptz', nullable: true })
+  disabledAt: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 }
