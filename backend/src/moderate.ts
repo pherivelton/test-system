@@ -37,6 +37,8 @@ async function showLink(code: string): Promise<string> {
   const link = await findLink(code);
   return [
     `URL: ${visible(link.url)}`,
+    // O endereço pode imitar outro, com letras parecidas ou um "@" no meio.
+    `Site que abre: ${new URL(link.url).host}`,
     `Criado em: ${format(link.createdAt)}`,
     `URL trocada em: ${link.urlChangedAt ? format(link.urlChangedAt) : 'nunca'}`,
     `Cliques: ${link.clicks}`,

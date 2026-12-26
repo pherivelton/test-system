@@ -38,7 +38,7 @@ Conta bloqueada:
 
 Comandos, na pasta `backend`:
 
-- [x] `npm run moderate -- show-link <código>` mostra a URL, as datas de criação e de troca da URL, o total de cliques, o e-mail da conta e se algo está bloqueado. Caracteres de controle na URL aparecem escritos, sem agir no terminal.
+- [x] `npm run moderate -- show-link <código>` mostra a URL, o site que ela abre, as datas de criação e de troca da URL, o total de cliques, o e-mail da conta e se algo está bloqueado. Caracteres de controle na URL aparecem escritos, sem agir no terminal.
 - [x] `disable-link`, `enable-link`, `disable-account` e `enable-account` fazem a mudança e dizem o resultado. Os de link recebem o código, e os de conta, o e-mail.
 - [x] Código ou e-mail que não existe, ou comando errado, mostra uma mensagem clara, não muda nada e termina com erro.
 - [x] Repetir um comando não dá erro nem muda a data do bloqueio.
@@ -98,6 +98,9 @@ Levantadas com a skill `security-and-hardening`.
 | Esperar o desbloqueio com uma sessão antiga guardada | bloquear apaga todas as sessões |
 | Excluir ou editar no mesmo instante do bloqueio | o bloqueio é conferido no próprio comando que altera ou apaga |
 | Uma URL com caracteres que mudam o terminal esconder o golpe de quem analisa | `show-link` mostra esses caracteres escritos |
+| Uma URL que imita outro site, com letras parecidas ou um `@` no meio | `show-link` mostra também o site que o navegador abre |
+| Reativar o link no meio da exclusão da conta | a exclusão mantém desativado todo link que sobra |
+| Voltar à versão anterior do sistema devolver o link ao golpista | desfazer a migration deixa os links bloqueados expirados e sem dono, de vez |
 | Usar os comandos sem permissão | eles só rodam no servidor, com acesso ao banco. A API não tem nenhuma rota para isso |
 | Denúncias falsas para derrubar o link de alguém | nada é automático: uma pessoa decide, e dá para reativar |
 | O e-mail da conta aparecer onde não deve | só `show-link` o mostra, no terminal de quem administra |

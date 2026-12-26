@@ -6,7 +6,7 @@ const MAIL = /^\S+@\S+$/;
 
 /** Nada sai pela lateral em um celular pequeno. */
 async function expectToFit(page: Page) {
-  await page.setViewportSize({ width: 360, height: 740 });
+  await page.setViewportSize({ width: 320, height: 740 });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
@@ -23,7 +23,9 @@ test("o link desativado aparece com o contato, sem editar nem excluir", async ({
   await moderate("disable-link", code);
   await page.goto("/");
 
-  const [other, disabled] = await page.getByRole("listitem").all();
+  const items = page.getByRole("listitem");
+  await expect(items).toHaveCount(2);
+  const [other, disabled] = await items.all();
   await expect(disabled).toContainText(code);
   await expect(disabled).toContainText(
     /Desativado em \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2} por quem administra o linkurto/,
@@ -62,6 +64,9 @@ for (const [action, role, confirm] of [
     await expect(dialog.getByRole("alert")).toHaveText(
       "Este link foi desativado por quem administra o linkurto e não pode ser editado nem excluído.",
     );
+    // Nenhum campo está errado, então nenhum é marcado nem recebe o foco.
+    await expect(dialog.locator("[aria-invalid]")).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: confirm })).toBeFocused();
   });
 }
 
@@ -201,4 +206,25 @@ test("depois de 60 consultas em um minuto, as duas páginas dizem para esperar",
     );
   }
   await expectToFit(page);
+});
+
+test("trocar o período depois do limite avisa e mantém o foco no período", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { id } = await createLink(page, "https://nestjs.com/");
+  await page.goto(`/links/${id}`);
+  const week = page.getByRole("link", { name: "7 dias" });
+  await expect(week).toBeVisible();
+  await Promise.all(
+    Array.from({ length: 60 }, () => api(page, `/links/${id}/stats`)),
+  );
+
+  await week.focus();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "Muitas consultas em pouco tempo",
+  );
+  await expect(week).toBeFocused();
 });

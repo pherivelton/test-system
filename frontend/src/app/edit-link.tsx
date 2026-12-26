@@ -77,7 +77,9 @@ export function EditLinkDialog({ children }: { children: ReactNode }) {
 
   function refuse(reason: Refusal) {
     setRefusal(reason);
-    (isAboutUrl(reason) ? urlRef : expiresAtRef).current?.focus();
+    const field = refusedField(reason);
+    if (field === "url") urlRef.current?.focus();
+    if (field === "expiresAt") expiresAtRef.current?.focus();
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -117,7 +119,8 @@ export function EditLinkDialog({ children }: { children: ReactNode }) {
   }
 
   const errorId = `${id}-erro`;
-  const urlInvalid = (refusal && isAboutUrl(refusal)) || undefined;
+  const errorField = refusal && refusedField(refusal);
+  const urlInvalid = errorField === "url" || undefined;
   const expiresAtInvalid =
     refusal?.invalidFields?.includes("expiresAt") || undefined;
   const error = refusal && (
@@ -203,7 +206,7 @@ export function EditLinkDialog({ children }: { children: ReactNode }) {
                 aria-describedby={`${id}-dica${expiresAtInvalid ? ` ${errorId}` : ""}`}
                 className={INPUT_CLASS_NAME}
               />
-              {!urlInvalid && error}
+              {errorField === "expiresAt" && error}
               <p
                 id={`${id}-dica`}
                 className="text-sm text-zinc-600 dark:text-zinc-400"
@@ -222,6 +225,7 @@ export function EditLinkDialog({ children }: { children: ReactNode }) {
                 Remover validade
               </button>
             </div>
+            {!errorField && error}
             <p role="status" className="sr-only">
               {pending && "Salvando o link…"}
             </p>
@@ -252,13 +256,12 @@ export function EditLinkDialog({ children }: { children: ReactNode }) {
 }
 
 /**
- * Um erro que não é de nenhum campo, como a API fora do ar, também fica na URL.
- * O dos dois campos é uma mensagem só, e fica no primeiro.
+ * O campo que mostra o erro. O dos dois é uma mensagem só, e fica no primeiro; a
+ * API fora do ar também. O que não é de nenhum, como o de um link desativado, fica
+ * junto dos botões.
  */
-function isAboutUrl({ invalidFields }: Refusal): boolean {
-  return (
-    !invalidFields?.includes("expiresAt") || invalidFields.includes("url")
-  );
+function refusedField({ invalidFields = ["url"] }: Refusal) {
+  return ["url", "expiresAt"].find((field) => invalidFields.includes(field));
 }
 
 /** A data como o campo a mostra: no fuso do computador da pessoa, sem segundos. */

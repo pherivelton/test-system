@@ -40,10 +40,14 @@ async function Stats({ params, searchParams }: PageProps<"/links/[id]">) {
   const result = await getLinkStats(id, period);
   if (!result) notFound();
   if ("error" in result) {
+    // Com a mesma key do sucesso, o período escolhido não perde o foco.
     return (
-      <p role="alert" className="text-red-700 dark:text-red-400">
-        {result.error}
-      </p>
+      <div key="period" className="flex flex-col gap-3">
+        <PeriodNav id={id} periods={PERIODS} current={period} />
+        <p key="error" role="alert" className="text-red-700 dark:text-red-400">
+          {result.error}
+        </p>
+      </div>
     );
   }
   const stats = result.data;
@@ -73,7 +77,7 @@ async function Stats({ params, searchParams }: PageProps<"/links/[id]">) {
           Ver aparelhos
         </Link>
       </div>
-      <div className="flex flex-col gap-3">
+      <div key="period" className="flex flex-col gap-3">
         <PeriodNav id={id} periods={PERIODS} current={period} />
         {/* Anuncia o novo total a quem troca o período pelo leitor de tela. */}
         <p role="status" className="text-lg font-semibold">

@@ -23,8 +23,8 @@ export class UsersService {
 
   /**
    * Cria a conta, ou troca a senha de uma ainda não confirmada. Devolve null se
-   * ela já foi confirmada ou está bloqueada, e nada muda. É um comando só porque ela pode ser
-   * confirmada no mesmo instante.
+   * ela já foi confirmada ou está bloqueada, e nada muda. É um comando só porque
+   * ela pode ser confirmada no mesmo instante.
    */
   async register(rawEmail: string, password: string): Promise<Account | null> {
     const email = rawEmail.toLowerCase();
@@ -164,7 +164,12 @@ export class UsersService {
           [id],
         );
       }
-      await manager.update(Link, { userId: id }, { clicks: 0 });
+      // Um que foi reativado agora voltaria ao ar sem ninguém para excluí-lo.
+      await manager.update(
+        Link,
+        { userId: id },
+        { clicks: 0, disabledAt: () => 'COALESCE("disabledAt", now())' },
+      );
       await manager.delete(User, { id });
       return true;
     });

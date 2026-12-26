@@ -88,6 +88,10 @@ export function DeleteAccount() {
               A conta, os seus links e as estatísticas deles serão apagados. Os
               links curtos param de funcionar.
             </p>
+            <p>
+              Um link desativado por abuso continua guardado, sem ligação com a
+              conta.
+            </p>
             <p className="font-medium">Não dá para desfazer.</p>
           </div>
           <div className="flex flex-col gap-2">

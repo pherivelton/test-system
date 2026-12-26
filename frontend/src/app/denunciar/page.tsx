@@ -9,6 +9,14 @@ export default function ReportPage() {
       <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight">
         Denunciar um link
       </h1>
+      <p>
+        Veja como avisar de um link perigoso e, no fim da página, como contestar
+        um bloqueio.
+      </p>
+      <section>
+        <h2>Se você digitou uma senha</h2>
+        <p>Troque-a agora, no site verdadeiro.</p>
+      </section>
       <section>
         <h2>O que pode ser denunciado</h2>
         <p>Um link curto do linkurto que leva a:</p>
@@ -40,8 +48,7 @@ export default function ReportPage() {
       <section>
         <h2>O que acontece depois</h2>
         <p>
-          Uma pessoa lê a denúncia e, se for um abuso, tira o link do ar. Se você
-          digitou uma senha na página, troque-a agora no site verdadeiro.
+          Uma pessoa lê a denúncia e, se for um abuso, tira o link do ar.
         </p>
       </section>
       <section>

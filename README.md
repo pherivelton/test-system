@@ -41,7 +41,7 @@ O arquivo abre em um programa de e-mail. Em um editor de texto, o link aparece p
 - **Outro aparelho:** a tela e a API só atendem neste computador. Pelo IP da rede, nada abre.
 - **Senha:** de 12 a 128 caracteres, com letra maiúscula, letra minúscula, um número e um caractere especial. A tela de criar conta marca cada regra cumprida, pede a senha duas vezes e só então libera o botão. Pode ter espaços, que não contam como caractere especial. Não pode ter partes do e-mail nem ser muito comum, como `Senha@123456`. Contas antigas continuam entrando com a senha que têm.
 - **Editar um link:** muda a URL de destino e a validade. O link curto, os cliques e os aparelhos continuam os mesmos, e a lista mostra quando a URL foi trocada.
-- **Minha conta:** o e-mail no topo da lista abre a página em que se troca a senha, o que desconecta os outros aparelhos, e se exclui a conta com todos os links dela.
+- **Minha conta:** o e-mail no topo da lista abre a página em que se troca a senha, o que desconecta os outros aparelhos, e se exclui a conta com os links dela, menos os desativados por abuso.
 - **Confirmar o e-mail:** a conta só funciona depois disso. O link vale por 24 horas, funciona uma vez só e pede a senha do cadastro. Quem o perdeu cria a conta de novo e recebe outro. Uma conta que ninguém confirma é apagada depois de 7 dias.
 - **Senha esquecida:** em "Esqueci a senha", a pessoa pede um link por e-mail e cria outra. Ele vale por 1 hora e funciona uma vez só.
 - **Muitas tentativas:** depois de 10 em 15 minutos com o mesmo e-mail, a entrada fica bloqueada por 15 minutos. Confirmar o e-mail tem o mesmo limite, em outra contagem. Trocar a senha e excluir a conta têm o mesmo limite, somado, em cada conta. Reiniciar o backend zera a contagem.
@@ -71,15 +71,15 @@ As denúncias chegam ao e-mail de `PRIVACY_EMAIL`, e a página `/denunciar` diz 
 
 | Comando | O que faz |
 | --- | --- |
-| `npm run moderate -- show-link <código>` | mostra a URL, as datas de criação e de troca da URL, os cliques, a conta e os bloqueios |
+| `npm run moderate -- show-link <código>` | mostra a URL, o site que ela abre, as datas de criação e de troca da URL, os cliques, a conta e os bloqueios |
 | `npm run moderate -- disable-link <código>` | tira o link do ar. A pessoa dona o vê na lista, mas não o edita nem exclui, e ninguém mais usa o código |
 | `npm run moderate -- enable-link <código>` | devolve o link como estava |
 | `npm run moderate -- disable-account <e-mail>` | tira do ar todos os links da conta, encerra as sessões e impede a entrada |
 | `npm run moderate -- enable-account <e-mail>` | devolve a conta e os links, menos os desativados um a um |
 
-O código é o final do link curto. Em `show-link`, um trecho como `\u{202e}` na URL é um caractere invisível, que serve para disfarçar o endereço. As datas estão no horário de São Paulo. Repetir um comando não muda nada, e um código ou e-mail que não existe termina com erro.
+O código é o final do link curto. Em `show-link`, um trecho como `\u{202e}` na URL é um caractere invisível, que serve para disfarçar o endereço. Confie na linha "Site que abre": a URL pode imitar outro site, e um nome que começa com `xn--` tem letras parecidas com as nossas. As datas estão no horário de São Paulo. Repetir um comando não muda nada, e um código ou e-mail que não existe termina com erro.
 
-Se a pessoa excluir a conta, os links desativados dela ficam, só com o código, a URL e as datas. Sem dono, eles não podem ser reativados.
+Se a pessoa excluir a conta, os links desativados dela ficam, só com o código, a URL e as datas. Sem dono, eles não podem ser reativados. Um link criado antes do login também não tem dono: desativá-lo não tem volta.
 
 ### Cidade de quem abre o link (opcional)
 
@@ -106,8 +106,8 @@ A DB-IP publica um arquivo novo por mês; para atualizar, repita os passos. O gi
 | `POST /auth/reset-password` | cria a senha nova com o código do link e encerra todas as sessões; corpo: `{ "token": "...", "password": "..." }` | 204, 400, 429 |
 | `POST /auth/sign-out` | encerra a sessão | 204, 401 |
 | `GET /auth/me` | diz quem está logado | 200, 401 |
-| `POST /auth/change-password` | troca a senha, encerra todas as sessões e abre uma nova; corpo: `{ "currentPassword": "...", "newPassword": "..." }` | 204, 400, 401, 429 |
-| `POST /auth/delete-account` | exclui a conta e todos os links dela; corpo: `{ "password": "..." }` | 204, 400, 401, 429 |
+| `POST /auth/change-password` | troca a senha, encerra todas as sessões e abre uma nova; corpo: `{ "currentPassword": "...", "newPassword": "..." }` | 204, 400, 401, 403, 429 |
+| `POST /auth/delete-account` | exclui a conta e os links dela, menos os desativados; corpo: `{ "password": "..." }` | 204, 400, 401, 403, 429 |
 | `POST /links` | cria um link curto; corpo: `{ "url": "https://...", "code": "meu-curso", "expiresAt": "2030-12-31T23:59:00-03:00" }`, em que só `url` é obrigatória | 201, 400, 401, 409, 429 |
 | `GET /links` | lista os próprios links com o total de cliques, a validade, a data da última troca de URL e a de desativação, do mais novo para o mais antigo | 200, 401 |
 | `GET /links/:id/stats?days=30` | cliques por dia e as 10 maiores origens de um dos próprios links; `days` é 7 ou 30 | 200, 400, 401, 404, 429 |

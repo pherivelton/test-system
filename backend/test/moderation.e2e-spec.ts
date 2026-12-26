@@ -269,6 +269,18 @@ describe('Controle de abuso (e2e)', () => {
       ]);
     });
 
+    it('reativado no meio da exclusão da conta, ele não volta ao ar', async () => {
+      await run('disable-link', link.code);
+
+      const { status } = await duringChange(
+        'UPDATE links SET "disabledAt" = NULL',
+        () => deleteAccount(),
+      );
+
+      expect(status).toBe(204);
+      await open().expect(410);
+    });
+
     it('reativado, volta como estava', async () => {
       await open().expect(302);
       const before = await links();
@@ -507,6 +519,7 @@ describe('Controle de abuso (e2e)', () => {
 
       expect((await run('show-link', link.code)).split('\n')).toEqual([
         'URL: https://nestjs.com',
+        'Site que abre: nestjs.com',
         'Criado em: 01/12/2026, 00:00:00',
         'URL trocada em: nunca',
         'Cliques: 1',
@@ -515,6 +528,18 @@ describe('Controle de abuso (e2e)', () => {
         'Conta bloqueada em: não está',
       ]);
       expect(await state()).toEqual(before);
+    });
+
+    it.each([
+      ['https://www.b\u0430nco.com.br/conta', 'www.xn--bnco-53d.com.br'],
+      ['https://golpe.com\\@banco.com.br/', 'golpe.com'],
+      ['https://banco.com.br\u2044conta@golpe.com/', 'golpe.com'],
+    ])('show-link de %s mostra o site que abre: %s', async (url, host) => {
+      await sql('UPDATE links SET url = $1', [url]);
+
+      const lines = (await run('show-link', link.code)).split('\n');
+
+      expect(lines[1]).toBe(`Site que abre: ${host}`);
     });
 
     it('show-link mostra a troca da URL e os bloqueios', async () => {

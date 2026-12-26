@@ -48,7 +48,7 @@ export async function LinkList() {
           {link.disabledAt && (
             <p className="text-sm font-medium text-red-700 dark:text-red-400">
               Desativado em <LocalTime date={link.disabledAt} /> por quem
-              administra o linkurto. Ele não abre mais. Para contestar, escreva
+              administra o linkurto. O link não abre mais. Para contestar, escreva
               para <ContactLink />.
             </p>
           )}
