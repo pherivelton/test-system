@@ -272,7 +272,7 @@ test("com login, o link funciona e encerra a sessão deste navegador", async ({
   await field(page, "E-mail").fill(email);
   await field(page, "Senha").fill(PASSWORD);
   await page.keyboard.press("Enter");
-  await expect(alert(page)).toHaveText("E-mail ou senha incorretos.");
+  await expect(alert(page)).toContainText("Não foi possível entrar");
 });
 
 test("com a API fora do ar, as duas páginas avisam", { tag: "@sem-api" }, async ({

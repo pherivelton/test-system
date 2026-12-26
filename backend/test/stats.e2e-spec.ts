@@ -1,13 +1,9 @@
-import { PasswordHasher } from '@nestjs/authentication';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/configure-app.js';
 import type { Link } from '../src/links/link.entity.js';
 import type { LinkStats } from '../src/links/stats.service.js';
+import { resetApp, signUp, startApp } from './start-app.js';
 
 describe('Estatísticas (e2e)', () => {
   let app: NestExpressApplication;
@@ -15,32 +11,14 @@ describe('Estatísticas (e2e)', () => {
   let ze: ReturnType<typeof request.agent>;
   let link: Link;
 
-  const startApp = async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PasswordHasher)
-      .useValue(new PasswordHasher({ logN: 10 }))
-      .compile();
-    const started = moduleRef.createNestApplication<NestExpressApplication>();
-    configureApp(started);
-    await started.listen(0);
-    return started;
-  };
-
   beforeAll(async () => {
     app = await startApp();
   });
 
   beforeEach(async () => {
-    await app
-      .get(DataSource)
-      .query(
-        'TRUNCATE users, sessions, links, clicks, click_failures, link_devices, email_tokens',
-      );
-    app.get<ThrottlerStorageService>(ThrottlerStorage).onApplicationShutdown();
-    ana = await signUp('ana@exemplo.com');
-    ze = await signUp('ze@exemplo.com');
+    await resetApp(app);
+    ana = await signIn('ana@exemplo.com');
+    ze = await signIn('ze@exemplo.com');
     link = await createLink('https://nestjs.com/docs');
   });
 
@@ -48,12 +26,9 @@ describe('Estatísticas (e2e)', () => {
     await app.close();
   });
 
-  const signUp = async (email: string) => {
-    const response = await request(app.getHttpServer())
-      .post('/auth/sign-up')
-      .send({ email, password: 'Senha-de-teste-1' })
-      .expect(201);
-    const cookie = response.get('Set-Cookie')?.[0]?.split(';')[0] ?? '';
+  const signIn = async (email: string) => {
+    const cookie = await signUp(app, email);
+    expect(cookie).not.toBe('');
     return request.agent(app.getHttpServer()).set('Cookie', cookie);
   };
 

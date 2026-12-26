@@ -5,8 +5,9 @@ export const TOO_MANY_ATTEMPTS =
   'Muitas tentativas. Espere 15 minutos e tente de novo';
 
 /**
- * Limites para criar conta e entrar. O do endereço também protege o servidor,
- * porque conferir uma senha é pesado de propósito.
+ * Limites para criar conta, confirmar o e-mail, entrar e criar outra senha. O do
+ * endereço também protege o servidor, porque conferir uma senha é pesado de
+ * propósito.
  */
 // shortcut: a contagem fica na memória e zera ao reiniciar; com mais de uma
 // instância do backend, guardar em um lugar comum, como o Redis.

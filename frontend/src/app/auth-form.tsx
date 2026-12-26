@@ -44,6 +44,9 @@ export function AuthForm({
   const [typedEmail, setTypedEmail] = useState("");
   const [emailWarning, setEmailWarning] = useState(false);
   const newPassword = useNewPassword(passwordRef, repeatRef);
+  // Na volta à página, o aviso ou o erro antigo pareceria o de um pedido novo.
+  const [seen, setSeen] = useState<AuthState>();
+  const hidden = pending || seen === state;
 
   function readFields() {
     if (!isSignUp || !formRef.current) return;
@@ -63,12 +66,15 @@ export function AuthForm({
   });
   useLayoutEffect(() => readAgain(), [state]);
 
-  useClearOnLeave(formRef, newPassword.clear);
+  useClearOnLeave(formRef, () => {
+    newPassword.clear();
+    setSeen(state);
+  });
 
   const emailValid = isValidEmail(typedEmail);
 
   const isRefused = (field: string) =>
-    !pending && Boolean(state.invalidFields?.includes(field));
+    !hidden && Boolean(state.invalidFields?.includes(field));
   // No cadastro, a recusa da API deixa de valer quando a pessoa muda o campo. A
   // senha volta vazia, então qualquer regra cumprida é de uma senha nova.
   const emailRefused =
@@ -80,7 +86,7 @@ export function AuthForm({
     (isRefused("email") || isRefused("password")) &&
     !emailRefused &&
     !passwordRefused;
-  const error = pending || outdated ? undefined : state.error;
+  const error = hidden || outdated ? undefined : state.error;
   const errorId = error && `${id}-erro`;
   const inputClassName =
     "rounded-lg border border-zinc-500 bg-transparent px-3 py-2";
@@ -197,6 +203,14 @@ export function AuthForm({
       >
         {pending ? pendingButton : button}
       </button>
+      {isSignUp && (
+        // Igual com ou sem conta, para não revelar quem tem.
+        <p role="status" className="break-words empty:sr-only">
+          {!hidden &&
+            state.sent &&
+            `Enviamos uma mensagem para ${state.email}. Abra-a para continuar. Se ela não chegar em alguns minutos, olhe o spam e confira se o endereço está certo.`}
+        </p>
+      )}
     </form>
   );
 }

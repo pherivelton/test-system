@@ -15,56 +15,75 @@ export const newAddress = () => ({
   "X-Forwarded-For": `198.18.${randomInt(256)}.${randomInt(256)}`,
 });
 
-export async function createAccount(request: APIRequestContext) {
-  const email = newEmail();
+/** Cria a conta sem confirmar o e-mail. */
+export async function register(request: APIRequestContext, email = newEmail()) {
   const response = await request.post(`${API}/auth/sign-up`, {
     headers: newAddress(),
     data: { email, password: PASSWORD },
   });
-  expect(response.status()).toBe(201);
+  expect(response.status()).toBe(202);
   return email;
+}
+
+/** Cria a conta e a confirma pelo link do e-mail, o que também entra nela. */
+async function confirmedAccount(request: APIRequestContext) {
+  const email = await register(request);
+  const response = await request.post(`${API}/auth/confirm-email`, {
+    headers: newAddress(),
+    data: { email, password: PASSWORD, token: codeOf(await linkSentTo(email)) },
+  });
+  expect(response.status()).toBe(200);
+  return { email, cookie: response.headers()["set-cookie"].split(";")[0] };
+}
+
+export async function createAccount(request: APIRequestContext) {
+  return (await confirmedAccount(request)).email;
 }
 
 /** Entra sem passar pela tela, para os testes que não são de login. */
 export async function signIn(page: Page) {
-  const email = newEmail();
-  const response = await fetch(`${API}/auth/sign-up`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...newAddress() },
-    body: JSON.stringify({ email, password: PASSWORD }),
-  });
-  const [name, value] = response.headers
-    .getSetCookie()[0]
-    .split(";")[0]
-    .split("=");
+  const { email, cookie } = await confirmedAccount(page.request);
+  const [name, value] = cookie.split("=");
   await page.context().addCookies([
     { name, value, domain: "localhost", path: "/", secure: true, httpOnly: true },
   ]);
-  return { email, cookie: `${name}=${value}` };
+  return { email, cookie };
 }
+
+/** O código de um link de e-mail. */
+export const codeOf = (link: string) => new URL(link).hash.slice(1);
 
 const MAILS = join(__dirname, "../../backend/var/mail");
 // O nome de cada arquivo começa com a hora do envio, neste formato.
 const startedAt = new Date().toISOString().replace(/[:.]/g, "-");
 const read = new Set<string>();
+// De quem é cada arquivo já aberto, para não ler de novo os dos outros testes.
+const recipients = new Map<string, string>();
 
 /** Espera o próximo e-mail para este endereço e devolve o link dele. */
 export async function linkSentTo(email: string): Promise<string> {
   let link: string | undefined;
   await expect
-    .poll(async () => {
-      const files = await readdir(MAILS).catch(() => []);
-      for (const file of files.filter((name) => name > startedAt)) {
-        if (link || read.has(file)) continue;
-        const mail = await readFile(join(MAILS, file), "utf8");
-        if (!mail.includes(`To: ${email}\r\n`)) continue;
-        // As linhas longas vêm partidas com "=" no fim.
-        const text = mail.replaceAll("=\r\n", "");
-        link = /http:\/\/\S+#[\w-]{43}/.exec(text)?.[0];
-        if (link) read.add(file);
-      }
-      return link;
-    })
+    .poll(
+      async () => {
+        const files = await readdir(MAILS).catch(() => []);
+        for (const file of files.filter((name) => name > startedAt)) {
+          if (link || read.has(file)) continue;
+          if ((recipients.get(file) ?? email) !== email) continue;
+          const mail = await readFile(join(MAILS, file), "utf8");
+          const to = /^To: (.+)\r$/m.exec(mail)?.[1];
+          if (to) recipients.set(file, to);
+          if (to !== email) continue;
+          // As linhas longas vêm partidas com "=" no fim.
+          const text = mail.replaceAll("=\r\n", "");
+          link = /http:\/\/\S+#[\w-]{43}/.exec(text)?.[0];
+          if (link) read.add(file);
+        }
+        return link;
+      },
+      // Quase todo teste espera um e-mail, e com o computador cheio ele demora.
+      { intervals: [100], timeout: 15_000 },
+    )
     .toBeDefined();
   return link!;
 }

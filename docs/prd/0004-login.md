@@ -14,9 +14,9 @@ Cada pessoa tem uma conta e só vê e exclui os próprios links. Os links curtos
 
 Conta e sessão:
 
-- [x] Dá para criar conta com e-mail e senha. A conta criada já entra logada.
+- [x] Dá para criar conta com e-mail e senha. A conta criada já entra logada. Depois, o [PRD 0012](0012-confirmar-email-e-recuperar-senha.md) passou a exigir a confirmação do e-mail antes de entrar.
 - [x] E-mail inválido ou senha com menos de 8 ou mais de 128 caracteres é recusado (400). Depois, o [PRD 0007](0007-protecao-do-login.md) subiu o mínimo para 12 e criou outras regras, e o [PRD 0008](0008-validacao-no-cadastro.md) passou a exigir um número.
-- [x] E-mail já cadastrado é recusado (409), mesmo com duas requisições simultâneas ou com maiúsculas diferentes.
+- [x] E-mail já cadastrado é recusado (409), mesmo com duas requisições simultâneas ou com maiúsculas diferentes. Depois, o [PRD 0012](0012-confirmar-email-e-recuperar-senha.md) trocou o 409 por uma resposta igual com ou sem conta.
 - [x] Entrar com e-mail inexistente ou com senha errada dá a mesma resposta (401).
 - [x] Sair encerra a sessão no servidor: o cookie antigo deixa de funcionar.
 - [x] A sessão dura 7 dias e continua válida quando o backend reinicia.
@@ -55,8 +55,8 @@ Tela:
 | Filtrar pela conta na própria consulta, sem `@nestjs/authorization` | a única regra é "o link é meu"; um pacote de permissões seria exagero |
 | 404, e não 403, para o link de outra pessoa | os ids são sequenciais, e o 403 confirmaria que o link existe |
 | Coluna da conta aceita vazio | links antigos não têm dono, e apagá-los quebraria endereços já compartilhados |
-| O cadastro avisa que o e-mail já existe | é mais claro para a pessoa; revela quem tem conta, o que é aceitável no uso local |
-| Sem recuperação de senha neste ciclo | exige enviar e-mails; quem esquecer a senha perde o acesso aos próprios links, o que é aceitável no uso local |
+| O cadastro avisa que o e-mail já existe | é mais claro para a pessoa; revela quem tem conta, o que é aceitável no uso local. Mudou no [PRD 0012](0012-confirmar-email-e-recuperar-senha.md) |
+| Sem recuperação de senha neste ciclo | exige enviar e-mails; quem esquecer a senha perde o acesso aos próprios links, o que é aceitável no uso local. Mudou no [PRD 0012](0012-confirmar-email-e-recuperar-senha.md) |
 
 ## Riscos
 

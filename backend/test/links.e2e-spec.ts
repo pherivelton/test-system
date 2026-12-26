@@ -1,16 +1,12 @@
-import { PasswordHasher } from '@nestjs/authentication';
 import { GoneException, Logger, NotFoundException } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource, type Repository } from 'typeorm';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/configure-app.js';
 import { Link } from '../src/links/link.entity.js';
 import { LinksService } from '../src/links/links.service.js';
+import { resetApp, signUp, startApp } from './start-app.js';
 
 describe('Links (e2e)', () => {
   let app: NestExpressApplication;
@@ -19,41 +15,22 @@ describe('Links (e2e)', () => {
   let ze: ReturnType<typeof request.agent>;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      // O hash de verdade é lento de propósito.
-      .overrideProvider(PasswordHasher)
-      .useValue(new PasswordHasher({ logN: 10 }))
-      .compile();
-    app = moduleRef.createNestApplication<NestExpressApplication>();
-    configureApp(app);
-    // Uma porta aberta permite requisições simultâneas nos testes.
-    await app.listen(0);
+    app = await startApp();
   });
 
   beforeEach(async () => {
-    await app
-      .get(DataSource)
-      .query(
-        'TRUNCATE users, sessions, links, clicks, click_failures, link_devices, email_tokens',
-      );
-    // Zera a contagem do limite de tentativas.
-    app.get<ThrottlerStorageService>(ThrottlerStorage).onApplicationShutdown();
-    ana = await signUp('ana@exemplo.com');
-    ze = await signUp('ze@exemplo.com');
+    await resetApp(app);
+    ana = await signIn('ana@exemplo.com');
+    ze = await signIn('ze@exemplo.com');
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  const signUp = async (email: string) => {
-    const response = await request(app.getHttpServer())
-      .post('/auth/sign-up')
-      .send({ email, password: 'Senha-de-teste-1' })
-      .expect(201);
-    const cookie = response.get('Set-Cookie')?.[0]?.split(';')[0] ?? '';
+  const signIn = async (email: string) => {
+    const cookie = await signUp(app, email);
+    expect(cookie).not.toBe('');
     return request.agent(app.getHttpServer()).set('Cookie', cookie);
   };
 
@@ -153,6 +130,7 @@ describe('Links (e2e)', () => {
     it.each([
       'admin',
       'api',
+      'confirmar-email',
       'conta',
       'criar-conta',
       'entrar',

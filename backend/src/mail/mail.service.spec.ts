@@ -58,6 +58,15 @@ describe('MailService', () => {
     await request('ana@exemplo.com', '203.0.113.4');
   });
 
+  it('pedidos com ana+1@ não gastam os de ana@, que não receberia nada', async () => {
+    const request = (email: string) =>
+      mail.countRequest('recovery', email, '203.0.113.1');
+    await times(3, () => request('ana+1@exemplo.com'));
+    await expect(request('ana+1@exemplo.com')).rejects.toMatchObject(blocked);
+
+    await request('ana@exemplo.com');
+  });
+
   it('esgotar os cadastros de um e-mail não impede a recuperação', async () => {
     await times(3, () =>
       mail.countRequest('sign-up', 'ana@exemplo.com', '203.0.113.1'),

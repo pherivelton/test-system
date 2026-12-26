@@ -15,7 +15,7 @@ Um PRD (documento de requisitos do produto) por funcionalidade. Ele registra o q
 | [0009 - Aparelhos que abriram o link](0009-aparelhos-que-abriram-o-link.md) | Entregue |
 | [0010 - Minha conta](0010-minha-conta.md) | Entregue |
 | [0011 - Editar link](0011-editar-link.md) | Entregue |
-| [0012 - Confirmar o e-mail e recuperar a senha](0012-confirmar-email-e-recuperar-senha.md) | Aprovado |
+| [0012 - Confirmar o e-mail e recuperar a senha](0012-confirmar-email-e-recuperar-senha.md) | Entregue |
 | [0013 - Controle de abuso](0013-controle-de-abuso.md) | Aprovado |
 
 Os PRDs 0003 a 0006 formam um ciclo e são feitos nessa ordem: a tela é a base dos outros, e as estatísticas dependem do login para mostrar só os links da própria pessoa. O uso é local; publicar na internet fica fora deste ciclo. O plano desse ciclo está no histórico do git.

@@ -3,9 +3,10 @@ import {
   type EmailTokenRecord,
   type EmailTokenStore,
 } from '@nestjs/authentication';
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThanOrEqual, Repository } from 'typeorm';
+import { LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { EmailToken } from './email-token.entity.js';
 
 type Purpose = EmailTokenRecord['purpose'];
@@ -47,6 +48,21 @@ export class TypeOrmEmailTokenStore implements EmailTokenStore {
       // O pacote espera o campo ausente, e não nulo.
       ...(fingerprint && { fingerprint }),
     };
+  }
+
+  /** De quem é um link de confirmação que ainda vale, sem gastá-lo. */
+  async findConfirmationUser(
+    token: string,
+    email: string,
+  ): Promise<number | undefined> {
+    const link = await this.tokens.findOneBy({
+      // Como o pacote guarda o código.
+      id: createHash('sha256').update(token).digest('base64url'),
+      purpose: 'email-verification',
+      email: email.toLowerCase(),
+      expiresAt: MoreThan(new Date()),
+    });
+    return link?.userId;
   }
 
   async deleteUserEmailTokens(userId: string, purpose: Purpose): Promise<void> {

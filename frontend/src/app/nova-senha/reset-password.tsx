@@ -1,26 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import {
-  useActionState,
-  useEffect,
-  useId,
-  useRef,
-  useSyncExternalStore,
-} from "react";
+import { useActionState, useEffect, useId, useRef } from "react";
 import { resetPasswordAction } from "../actions";
+import { useLinkToken } from "../use-link-token";
 import { ResetPasswordForm } from "./reset-password-form";
 
-/** O código do link vem depois de "#", que só o navegador conhece. */
 export function ResetPassword() {
-  const token = useSyncExternalStore(
-    (onChange) => {
-      window.addEventListener("hashchange", onChange);
-      return () => window.removeEventListener("hashchange", onChange);
-    },
-    () => window.location.hash.slice(1),
-    () => null,
-  );
+  const token = useLinkToken();
   if (token === null) return <p>Abrindo o link…</p>;
   // Outro link aberto na mesma aba começa do zero.
   return <ResetWithLink key={token} token={token} />;

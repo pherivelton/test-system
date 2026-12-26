@@ -1,43 +1,31 @@
 import { PasswordHasher, PasswordResetService } from '@nestjs/authentication';
-import { InMemoryMailTransport, MailTransport } from '@nestjs/mail';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/configure-app.js';
+import {
+  cookieOf,
+  mailbox,
+  resetApp,
+  signUp,
+  signUpDone,
+  startApp,
+} from './start-app.js';
 
 describe('Recuperar a senha (e2e)', () => {
   const ana = { email: 'ana@exemplo.com', password: 'Girafa-azul-toca-7' };
   const ze = { ...ana, email: 'ze@exemplo.com' };
   const newPassword = 'Violino-verde-corre-8';
   const invalidLink = 'token: este link não serve mais, peça outro';
-  const mailbox = new InMemoryMailTransport();
   let app: NestExpressApplication;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      // O hash de verdade é lento de propósito.
-      .overrideProvider(PasswordHasher)
-      .useValue(new PasswordHasher({ logN: 10 }))
-      .overrideProvider(MailTransport)
-      .useValue(mailbox)
-      .compile();
-    app = moduleRef.createNestApplication<NestExpressApplication>();
-    configureApp(app);
-    await app.init();
+    app = await startApp();
   });
 
   beforeEach(async () => {
-    await app
-      .get(DataSource)
-      .query(
-        'TRUNCATE users, sessions, links, clicks, click_failures, link_devices, email_tokens',
-      );
-    app.get<ThrottlerStorageService>(ThrottlerStorage).onApplicationShutdown();
+    await resetApp(app);
+    await signUp(app, ana.email);
     mailbox.clear();
-    await post('/auth/sign-up', ana).expect(201);
   });
 
   afterEach(async () => {
@@ -55,9 +43,7 @@ describe('Recuperar a senha (e2e)', () => {
   const me = (cookie: string) =>
     request(app.getHttpServer()).get('/auth/me').set('Cookie', cookie);
   const signIn = async (account: object) =>
-    (await post('/auth/sign-in', account).expect(200))
-      .get('Set-Cookie')?.[0]
-      ?.split(';')[0] ?? '';
+    cookieOf(await post('/auth/sign-in', account).expect(200));
   /** O envio acontece depois da resposta. */
   const sending = () => app.get(PasswordResetService).onModuleDestroy();
   const forgot = async (email: string) => {
@@ -74,11 +60,16 @@ describe('Recuperar a senha (e2e)', () => {
 
   it('o link do e-mail troca a senha e encerra todas as sessões', async () => {
     const sessions = [await signIn(ana), await signIn(ana)];
-    await post('/auth/sign-up', ze).expect(201);
-    const fromZe = await signIn(ze);
+    const fromZe = await signUp(app, ze.email);
+    const confirmedAt = () =>
+      app
+        .get(DataSource)
+        .query('SELECT id, "emailVerifiedAt" FROM users ORDER BY id');
+    const before = await confirmedAt();
 
     const response = await reset(await newToken()).expect(204);
 
+    expect(await confirmedAt()).toEqual(before);
     expect(response.text).toBe('');
     expect(response.get('Set-Cookie')).toBeUndefined();
     for (const cookie of sessions) await me(cookie).expect(401);
@@ -191,6 +182,18 @@ describe('Recuperar a senha (e2e)', () => {
 
     expect([response.body.message].flat()).toEqual([message]);
     await signIn(ana);
+  });
+
+  it('o link de confirmar o e-mail não serve para trocar a senha', async () => {
+    await post('/auth/sign-up', ze).expect(202);
+    await signUpDone(app);
+    const token = mailbox.assertSent({ to: ze.email }).link().hash.slice(1);
+
+    const { body } = await reset(token).expect(400);
+
+    expect(body.message).toBe(invalidLink);
+    // E ele continua valendo para confirmar.
+    await post('/auth/confirm-email', { ...ze, token }).expect(200);
   });
 
   it('recusa com 400 um pedido com e-mail inválido', async () => {

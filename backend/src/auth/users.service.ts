@@ -1,14 +1,18 @@
 import { PasswordHasher } from '@nestjs/authentication';
-import { ConflictException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { isUniqueViolation } from '../common/constraint-violation.js';
 import { Link } from '../links/link.entity.js';
 import { Session } from './session.entity.js';
 import { User } from './user.entity.js';
 
 /** O que o resto do sistema vê de uma conta: nunca a senha. */
 export type Account = Pick<User, 'id' | 'email'>;
+
+// Mantém a data de quem já tinha confirmado.
+const CONFIRMED = {
+  emailVerifiedAt: () => 'COALESCE("emailVerifiedAt", now())',
+};
 
 @Injectable()
 export class UsersService {
@@ -17,18 +21,24 @@ export class UsersService {
     private readonly passwordHasher: PasswordHasher,
   ) {}
 
-  async register(rawEmail: string, password: string): Promise<Account> {
+  /**
+   * Cria a conta, ou troca a senha de uma ainda não confirmada. Devolve null se
+   * ela já foi confirmada, e nada muda. É um comando só porque ela pode ser
+   * confirmada no mesmo instante.
+   */
+  async register(rawEmail: string, password: string): Promise<Account | null> {
     const email = rawEmail.toLowerCase();
     const passwordHash = await this.passwordHasher.hash(password);
     try {
-      const { id } = await this.users.save(
-        this.users.create({ email, passwordHash }),
+      const [account] = await this.users.query<Account[]>(
+        `INSERT INTO users (email, "passwordHash") VALUES ($1, $2)
+          ON CONFLICT (email) DO UPDATE SET "passwordHash" = EXCLUDED."passwordHash"
+          WHERE users."emailVerifiedAt" IS NULL
+          RETURNING id, email`,
+        [email, passwordHash],
       );
-      return { id, email };
+      return account ?? null;
     } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw new ConflictException('Já existe uma conta com este e-mail');
-      }
       throw withoutParameters(error);
     }
   }
@@ -37,11 +47,16 @@ export class UsersService {
   findWithHash(rawEmail: string): Promise<User | null> {
     return this.users.findOne({
       where: { email: rawEmail.toLowerCase() },
-      select: { id: true, email: true, passwordHash: true },
+      select: {
+        id: true,
+        email: true,
+        passwordHash: true,
+        emailVerifiedAt: true,
+      },
     });
   }
 
-  /** A conta, ou null se o e-mail não existir ou a senha estiver errada. */
+  /** A conta, ou null se ela não existir, não estiver confirmada ou a senha estiver errada. */
   async verify(rawEmail: string, password: string): Promise<Account | null> {
     const user = await this.findWithHash(rawEmail);
     // Sem conta, confere um hash falso: responder mais rápido revelaria quais
@@ -50,7 +65,9 @@ export class UsersService {
       password,
       user?.passwordHash,
     );
-    return user && valid ? { id: user.id, email: user.email } : null;
+    return user?.emailVerifiedAt && valid
+      ? { id: user.id, email: user.email }
+      : null;
   }
 
   /**
@@ -69,7 +86,24 @@ export class UsersService {
     return this.replaceHash(id, verifiedHash, passwordHash);
   }
 
-  /** Só troca se o hash do banco ainda for o esperado. Encerra as sessões. */
+  /** Só confirma se o hash do banco ainda for o da senha conferida. */
+  async confirmEmail(id: number, passwordHash: string): Promise<boolean> {
+    try {
+      const { affected } = await this.users.update(
+        { id, passwordHash },
+        CONFIRMED,
+      );
+      return Boolean(affected);
+    } catch (error) {
+      throw withoutParameters(error);
+    }
+  }
+
+  /**
+   * Só troca se o hash do banco ainda for o esperado. Encerra as sessões e
+   * confirma o e-mail: quem recuperou a senha provou que ele é seu, e quem está
+   * na conta já tinha provado.
+   */
   async replaceHash(
     id: number,
     expectedHash: string,
@@ -80,7 +114,7 @@ export class UsersService {
         const { affected } = await manager.update(
           User,
           { id, passwordHash: expectedHash },
-          { passwordHash },
+          { passwordHash, ...CONFIRMED },
         );
         if (!affected) return false;
         await manager.delete(Session, { userId: String(id) });
@@ -118,10 +152,7 @@ export class UsersService {
   }
 
   /** O hash que está no banco, se a senha for a dele. */
-  private async verifiedHash(
-    id: number,
-    password: string,
-  ): Promise<string | null> {
+  async verifiedHash(id: number, password: string): Promise<string | null> {
     const user = await this.users.findOne({
       where: { id },
       select: { id: true, passwordHash: true },

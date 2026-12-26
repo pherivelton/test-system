@@ -1,40 +1,27 @@
 import { PasswordHasher } from '@nestjs/authentication';
-import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module.js';
 import { UsersService } from '../src/auth/users.service.js';
-import { configureApp } from '../src/configure-app.js';
+import {
+  cookieOf,
+  mailbox,
+  resetApp,
+  signUp,
+  signUpDone,
+  startApp,
+} from './start-app.js';
 
 describe('Login (e2e)', () => {
   const ana = { email: 'ana@exemplo.com', password: 'Girafa-azul-toca-7' };
   let app: NestExpressApplication;
 
-  const startApp = async (trustProxy?: string[]) => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      // O hash de verdade é lento de propósito.
-      .overrideProvider(PasswordHasher)
-      .useValue(new PasswordHasher({ logN: 10 }))
-      .compile();
-    app = moduleRef.createNestApplication<NestExpressApplication>();
-    if (trustProxy) app.get(ConfigService).set('TRUST_PROXY', trustProxy);
-    configureApp(app);
-    await app.init();
-  };
-
-  beforeAll(() => startApp());
+  beforeAll(async () => {
+    app = await startApp();
+  });
 
   beforeEach(async () => {
-    await app
-      .get(DataSource)
-      .query(
-        'TRUNCATE users, sessions, links, clicks, click_failures, link_devices, email_tokens',
-      );
-    // Zera a contagem do limite de tentativas.
-    app.get<ThrottlerStorageService>(ThrottlerStorage).onApplicationShutdown();
+    await resetApp(app);
   });
 
   afterAll(async () => {
@@ -45,11 +32,11 @@ describe('Login (e2e)', () => {
     request(app.getHttpServer()).post(path).send(body);
   const me = (cookie: string) =>
     request(app.getHttpServer()).get('/auth/me').set('Cookie', cookie);
-  const cookieOf = (response: request.Response): string =>
-    response.get('Set-Cookie')?.[0]?.split(';')[0] ?? '';
 
-  it('cria a conta, já entra e devolve só id e e-mail', async () => {
-    const response = await post('/auth/sign-up', ana).expect(201);
+  it('entra e devolve só id e e-mail', async () => {
+    await signUp(app, ana.email);
+
+    const response = await post('/auth/sign-in', ana).expect(200);
 
     expect(response.body).toEqual({
       id: expect.any(Number),
@@ -123,7 +110,7 @@ describe('Login (e2e)', () => {
 
   it('a senha pode ter espaços, e eles fazem parte dela', async () => {
     const password = ' Praia verde  mesa 7! ';
-    await post('/auth/sign-up', { ...ana, password }).expect(201);
+    await signUp(app, ana.email, password);
 
     await post('/auth/sign-in', { ...ana, password }).expect(200);
     await post('/auth/sign-in', {
@@ -167,29 +154,21 @@ describe('Login (e2e)', () => {
     await post('/auth/sign-up', {
       ...ana,
       password: 'x7K!p2m#Qz9$'.padEnd(length, ' girafa azul toca violino'),
-    }).expect(201);
-  });
+    }).expect(202);
 
-  it('recusa com 409 um e-mail já cadastrado, mesmo com maiúsculas', async () => {
-    await post('/auth/sign-up', ana).expect(201);
-
-    const response = await post('/auth/sign-up', {
-      ...ana,
-      email: 'ANA@exemplo.com',
-    }).expect(409);
-
-    expect(response.get('Set-Cookie')).toBeUndefined();
+    await signUpDone(app);
+    expect(mailbox.assertSent({ to: ana.email }).subject).toMatch(/^Confirme/);
   });
 
   it('entra com a senha certa, sem diferenciar maiúsculas no e-mail', async () => {
-    const { body } = await post('/auth/sign-up', ana);
+    await signUp(app, ana.email);
 
     const response = await post('/auth/sign-in', {
       ...ana,
       email: ' Ana@Exemplo.com ',
     }).expect(200);
 
-    expect(response.body).toEqual(body);
+    expect(response.body.email).toBe(ana.email);
     await me(cookieOf(response)).expect(200);
   });
 
@@ -202,24 +181,36 @@ describe('Login (e2e)', () => {
     expect(body.message).toEqual(['password: é obrigatória']);
   });
 
-  it('dá a mesma resposta para e-mail inexistente e senha errada', async () => {
-    await post('/auth/sign-up', ana);
+  it('dá a mesma resposta sem conta, com a senha errada e sem confirmar', async () => {
+    await signUp(app, ana.email);
+    const ze = { ...ana, email: 'ze@exemplo.com' };
+    await post('/auth/sign-up', ze).expect(202);
+    await signUpDone(app);
+    mailbox.clear();
 
     const wrongPassword = await post('/auth/sign-in', {
       ...ana,
       password: 'senha-errada',
     }).expect(401);
-    const unknownEmail = await post('/auth/sign-in', {
-      ...ana,
-      email: 'ze@exemplo.com',
-    }).expect(401);
+    const others = [
+      await post('/auth/sign-in', { ...ana, email: 'ninguem@exemplo.com' }),
+      await post('/auth/sign-in', ze),
+      await post('/auth/sign-in', { ...ze, password: 'senha-errada' }),
+    ];
 
-    expect(unknownEmail.body).toEqual(wrongPassword.body);
-    expect(unknownEmail.get('Set-Cookie')).toBeUndefined();
+    expect(wrongPassword.body.message).toBe(
+      'Não foi possível entrar. Confira o e-mail e a senha. Se você acabou de criar a conta, abra antes o link que enviamos para o seu e-mail',
+    );
+    for (const response of others) {
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual(wrongPassword.body);
+      expect(response.get('Set-Cookie')).toBeUndefined();
+    }
+    expect(mailbox.mails).toEqual([]);
   });
 
   it('na 11ª tentativa com o mesmo e-mail, bloqueia até a senha certa', async () => {
-    const cookie = cookieOf(await post('/auth/sign-up', ana));
+    const cookie = await signUp(app, ana.email);
     for (let attempt = 1; attempt <= 10; attempt++) {
       const email = attempt % 2 ? ana.email : ' ANA@exemplo.com ';
       await post('/auth/sign-in', { email, password: 'errada' }).expect(401);
@@ -240,7 +231,7 @@ describe('Login (e2e)', () => {
 
   it('ignora o endereço informado por quem está fora de TRUST_PROXY', async () => {
     await app.close();
-    await startApp(['203.0.113.7']);
+    app = await startApp({ TRUST_PROXY: ['203.0.113.7'] });
     try {
       const from = (ip: string) =>
         post('/auth/sign-up', { email: 'invalido' }).set('X-Forwarded-For', ip);
@@ -249,7 +240,7 @@ describe('Login (e2e)', () => {
       await from('198.51.100.101').expect(429);
     } finally {
       await app.close();
-      await startApp();
+      app = await startApp();
     }
   });
 
@@ -268,7 +259,7 @@ describe('Login (e2e)', () => {
   );
 
   it('depois de sair, o cookie antigo deixa de funcionar', async () => {
-    const cookie = cookieOf(await post('/auth/sign-up', ana));
+    const cookie = await signUp(app, ana.email);
     const other = cookieOf(await post('/auth/sign-in', ana));
 
     await post('/auth/sign-out').set('Cookie', cookie).expect(204);
@@ -289,18 +280,22 @@ describe('Login (e2e)', () => {
   ])('outro site não consegue criar conta: %s', async (header, value) => {
     await post('/auth/sign-up', ana).set(header, value).expect(403);
 
-    // Entrar com a mesma senha prova que a conta não foi gravada.
-    await post('/auth/sign-in', ana).expect(401);
+    await signUpDone(app);
+    expect(await app.get(DataSource).query('SELECT 1 FROM users')).toEqual([]);
+    expect(mailbox.mails).toEqual([]);
   });
 
   it('entrar numa conta antiga não exige senha forte', async () => {
     await app.get(UsersService).register(ana.email, '12345678');
+    await app
+      .get(DataSource)
+      .query('UPDATE users SET "emailVerifiedAt" = now()');
 
     await post('/auth/sign-in', { ...ana, password: '12345678' }).expect(200);
   });
 
   it('recusa um pedido feito por outro site, e a sessão continua', async () => {
-    const cookie = cookieOf(await post('/auth/sign-up', ana));
+    const cookie = await signUp(app, ana.email);
 
     await post('/auth/sign-out')
       .set('Cookie', cookie)
@@ -311,7 +306,7 @@ describe('Login (e2e)', () => {
   });
 
   it('a sessão dura 7 dias, mesmo sem uso, e nem um segundo a mais', async () => {
-    const cookie = cookieOf(await post('/auth/sign-up', ana));
+    const cookie = await signUp(app, ana.email);
     const age = (interval: string) =>
       app.get(DataSource).query(
         `UPDATE sessions SET "createdAt" = "createdAt" - $1::interval,
@@ -327,16 +322,16 @@ describe('Login (e2e)', () => {
   });
 
   it('a sessão continua válida quando o backend reinicia', async () => {
-    const cookie = cookieOf(await post('/auth/sign-up', ana));
+    const cookie = await signUp(app, ana.email);
 
     await app.close();
-    await startApp();
+    app = await startApp();
 
     await me(cookie).expect(200);
   });
 
   it('se a conta deixar de existir, a sessão não vale mais', async () => {
-    const cookie = cookieOf(await post('/auth/sign-up', ana));
+    const cookie = await signUp(app, ana.email);
     await app.get(DataSource).query('DELETE FROM users');
 
     await me(cookie).expect(401);
@@ -349,7 +344,7 @@ describe('Login (e2e)', () => {
     const right = { currentPassword: ana.password, newPassword };
 
     it('a senha nova passa a valer, e a antiga não entra mais', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
 
       const response = await change(cookie, right).expect(204);
 
@@ -361,10 +356,10 @@ describe('Login (e2e)', () => {
     });
 
     it('quem trocou continua com um cookie novo, e todos os outros caem', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       const other = cookieOf(await post('/auth/sign-in', ana));
       const ze = { ...ana, email: 'ze@exemplo.com' };
-      const fromZe = cookieOf(await post('/auth/sign-up', ze));
+      const fromZe = await signUp(app, ze.email);
 
       const response = await change(cookie, right).expect(204);
 
@@ -418,7 +413,7 @@ describe('Login (e2e)', () => {
         ['newPassword: é fácil de adivinhar, escolha uma menos comum'],
       ],
     ])('recusa com 400, e nada muda: %s', async (_, body, message) => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
 
       const response = await change(cookie, body).expect(400);
 
@@ -429,7 +424,7 @@ describe('Login (e2e)', () => {
     });
 
     it('de duas trocas ao mesmo tempo, só uma vale', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       const invader = cookieOf(await post('/auth/sign-in', ana));
       const hasher = app.get(PasswordHasher);
       const hash = hasher.hash.bind(hasher);
@@ -451,7 +446,7 @@ describe('Login (e2e)', () => {
     });
 
     it('se a pessoa sair no meio da troca, só a sessão nova vale', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       const other = cookieOf(await post('/auth/sign-in', ana));
       const hasher = app.get(PasswordHasher);
       const hash = hasher.hash.bind(hasher);
@@ -471,7 +466,7 @@ describe('Login (e2e)', () => {
     });
 
     it('se não der para encerrar as sessões, a senha não muda', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       const sql = (text: string) => app.get(DataSource).query(text);
       await sql(`CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql
         AS $$ BEGIN RAISE EXCEPTION 'falha de teste'; END $$`);
@@ -489,7 +484,7 @@ describe('Login (e2e)', () => {
     });
 
     it('conferir as regras da senha nova também tem limite', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       for (let attempt = 1; attempt <= 100; attempt++) {
         await change(cookie, { ...right, newPassword: 'curta' }).expect(400);
       }
@@ -498,7 +493,7 @@ describe('Login (e2e)', () => {
     });
 
     it('na 11ª tentativa da conta, bloqueia até a senha certa', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       const wrong = { ...right, currentPassword: 'errada' };
       // Uma senha nova fora das regras não serve para adivinhar: não conta.
       await change(cookie, { ...wrong, newPassword: 'curta' }).expect(400);
@@ -517,12 +512,12 @@ describe('Login (e2e)', () => {
       );
       await me(cookie).expect(200);
       const ze = { ...ana, email: 'ze@exemplo.com' };
-      const fromZe = cookieOf(await post('/auth/sign-up', ze));
+      const fromZe = await signUp(app, ze.email);
       await change(fromZe, right).expect(204);
     });
 
     it('sem login ou a partir de outro site, nada muda', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
 
       await post('/auth/change-password', right).expect(401);
       await change(cookie, right)
@@ -557,11 +552,11 @@ describe('Login (e2e)', () => {
     const createEmailToken = (email: string) =>
       sql(`INSERT INTO email_tokens
           (id, purpose, "userId", email, "createdAt", "expiresAt")
-        SELECT email, 'password-reset', id, email, now(), now()
+        SELECT email, 'password-reset', id, email, now(), now() + interval '1 hour'
         FROM users WHERE email = '${email}'`);
 
     it('apaga tudo o que é da conta, e nada dos outros', async () => {
-      const fromZe = cookieOf(await post('/auth/sign-up', ze));
+      const fromZe = await signUp(app, ze.email);
       await createLink(fromZe, 'do-ze').expect(201);
       await sql(
         `INSERT INTO links (code, url) VALUES ('antigo', 'https://a.com')`,
@@ -572,7 +567,7 @@ describe('Login (e2e)', () => {
         VALUES ('do-ze', 'falhou')`);
       await createEmailToken(ze.email);
       const before = await everything();
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       const other = cookieOf(await post('/auth/sign-in', ana));
       await createLink(cookie, 'da-ana').expect(201);
       await open('da-ana').expect(302);
@@ -593,12 +588,12 @@ describe('Login (e2e)', () => {
     });
 
     it('o mesmo e-mail pode criar uma conta nova, vazia', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       await createLink(cookie, 'da-ana').expect(201);
       await remove(cookie).expect(204);
       await post('/auth/sign-in', ana).expect(401);
 
-      const again = cookieOf(await post('/auth/sign-up', ana).expect(201));
+      const again = await signUp(app, ana.email);
 
       await request(app.getHttpServer())
         .get('/links')
@@ -611,7 +606,7 @@ describe('Login (e2e)', () => {
       ['gigante', { password: 'a'.repeat(129) }, 'está incorreta'],
       ['ausente', {}, 'é obrigatória'],
     ])('senha %s: 400, e nada é apagado', async (_, body, message) => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       await createLink(cookie, 'da-ana').expect(201);
       const before = await everything();
 
@@ -622,7 +617,7 @@ describe('Login (e2e)', () => {
     });
 
     it('se uma parte falhar, nada é apagado', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       await createLink(cookie, 'da-ana').expect(201);
       await open('da-ana').expect(302);
       const before = await everything();
@@ -643,7 +638,7 @@ describe('Login (e2e)', () => {
     });
 
     it('um link criado no meio da exclusão não sobra', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       await createLink(cookie, 'da-ana').expect(201);
       const waiting = (count: number) =>
         vi.waitFor(async () => {
@@ -677,7 +672,7 @@ describe('Login (e2e)', () => {
     });
 
     it('se a senha mudar enquanto é conferida, nada é apagado', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       const invader = cookieOf(await post('/auth/sign-in', ana));
       const newPassword = 'Violino-verde-corre-8';
       const hasher = app.get(PasswordHasher);
@@ -701,7 +696,7 @@ describe('Login (e2e)', () => {
     });
 
     it('as tentativas somam com as da troca de senha', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
       for (let attempt = 1; attempt <= 5; attempt++) {
         await remove(cookie, { password: 'errada' }).expect(400);
         await post('/auth/change-password', {
@@ -718,7 +713,7 @@ describe('Login (e2e)', () => {
     });
 
     it('sem login ou a partir de outro site, nada é apagado', async () => {
-      const cookie = cookieOf(await post('/auth/sign-up', ana));
+      const cookie = await signUp(app, ana.email);
 
       await post('/auth/delete-account', { password: ana.password }).expect(
         401,

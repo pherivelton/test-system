@@ -10,6 +10,8 @@ async function bootstrap() {
     instrument: ObserveInstrument,
   });
   configureApp(app);
+  // Ao parar, espera os cadastros e os e-mails que já receberam a resposta.
+  app.enableShutdownHooks();
   const config = app.get<ConfigService<Env, true>>(ConfigService);
   // Só este computador: sem o endereço, a API atenderia a rede inteira.
   await app.listen(config.get('PORT', { infer: true }), '127.0.0.1');

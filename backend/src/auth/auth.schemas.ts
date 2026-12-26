@@ -69,6 +69,11 @@ export const resetPasswordSchema = z.object({
   password: signUpSchema.shape.password,
 });
 
+// Aqui também, uma senha fora da regra é só uma senha errada.
+export const confirmEmailSchema = signInSchema.extend({
+  token: resetPasswordSchema.shape.token,
+});
+
 /** O que falta na senha nova de uma conta que já existe: as regras do cadastro. */
 export function passwordProblems(email: string, password: string): string[] {
   const { error } = signUpSchema.safeParse({ email, password });
@@ -80,4 +85,5 @@ export type SignIn = z.infer<typeof signInSchema>;
 export type ChangePassword = z.infer<typeof changePasswordSchema>;
 export type DeleteAccount = z.infer<typeof deleteAccountSchema>;
 export type ForgotPassword = z.infer<typeof forgotPasswordSchema>;
+export type ConfirmEmail = z.infer<typeof confirmEmailSchema>;
 export type ResetPassword = z.infer<typeof resetPasswordSchema>;

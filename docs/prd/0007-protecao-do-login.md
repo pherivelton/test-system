@@ -68,7 +68,7 @@ Correções da auditoria de segurança de 24/12/2026:
 
 ## Antes de publicar na internet
 
-- [ ] **O cadastro revela quem tem conta:** ele responde "Já existe uma conta com este e-mail". Para esconder isso, é preciso confirmar o cadastro por e-mail.
+- [x] **O cadastro revela quem tem conta:** ele respondia "Já existe uma conta com este e-mail". Resolvido no [PRD 0012](0012-confirmar-email-e-recuperar-senha.md).
 - [ ] Colocar um servidor na frente do Next.js e da API que informe o endereço verdadeiro em `X-Forwarded-For`, só o IP, sem a porta. Com a porta, o limite por endereço do login e do cadastro deixa de funcionar, e todos os cliques dividem o mesmo limite.
 - [ ] Usar HTTPS e enviar o cabeçalho `Strict-Transport-Security`.
 - [ ] Com mais de um backend, guardar a contagem em um lugar comum, como o Redis.

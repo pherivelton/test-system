@@ -18,6 +18,10 @@ export class User {
   @Column({ type: 'text', select: false })
   passwordHash: string;
 
+  // Vazio: a pessoa ainda não provou que o e-mail é dela, e a conta não entra.
+  @Column({ type: 'timestamptz', nullable: true })
+  emailVerifiedAt: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 }

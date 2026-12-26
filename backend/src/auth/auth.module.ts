@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import type { Env } from '../config/env.js';
 import { MailModule } from '../mail/mail.module.js';
 import { AuthController } from './auth.controller.js';
+import { EmailConfirmation } from './email-confirmation.js';
 import { EmailToken } from './email-token.entity.js';
 import { TypeOrmEmailTokenStore } from './email-token.store.js';
 import { PasswordRecovery } from './password-recovery.js';
@@ -26,6 +27,13 @@ import { UsersService } from './users.service.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
         session: { absoluteTtl: '7d', idleTtl: 0 },
+        emailVerification: {
+          url: new URL(
+            '/confirmar-email',
+            config.get('WEB_URL', { infer: true }),
+          ).href,
+          ttl: '24h',
+        },
         passwordReset: {
           url: new URL('/nova-senha', config.get('WEB_URL', { infer: true }))
             .href,
@@ -42,6 +50,7 @@ import { UsersService } from './users.service.js';
     TypeOrmEmailTokenStore,
     SessionAuth,
     PasswordRecovery,
+    EmailConfirmation,
   ],
 })
 export class AuthModule {}

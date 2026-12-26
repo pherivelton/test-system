@@ -1,18 +1,14 @@
-import { PasswordHasher } from '@nestjs/authentication';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/configure-app.js';
 import type { LinkDevices } from '../src/links/devices.service.js';
 import type { LinkDevice } from '../src/links/link-device.entity.js';
 import type { Link } from '../src/links/link.entity.js';
 import { cityFile } from './city-file.js';
+import { resetApp, signUp, startApp } from './start-app.js';
 
 describe('Aparelhos (e2e)', () => {
   const DEVICE = '__Host-device=0b8f5d0e-6a3c-4f0b-9a51-3f1f6f0c9d11';
@@ -21,19 +17,6 @@ describe('Aparelhos (e2e)', () => {
   let link: Link;
   let userAgent: string;
   let folder: string;
-
-  const startApp = async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      // O hash de verdade é lento de propósito.
-      .overrideProvider(PasswordHasher)
-      .useValue(new PasswordHasher({ logN: 10 }))
-      .compile();
-    const started = moduleRef.createNestApplication<NestExpressApplication>();
-    configureApp(started);
-    // Uma porta aberta permite requisições simultâneas nos testes.
-    await started.listen(0);
-    return started;
-  };
 
   beforeAll(async () => {
     folder = await mkdtemp(join(tmpdir(), 'cidades-'));
@@ -46,35 +29,27 @@ describe('Aparelhos (e2e)', () => {
         location: { latitude: -8.05, longitude: -34.9 },
       }),
     );
-    vi.stubEnv('GEOIP_DB', path);
-    app = await startApp();
+    app = await startApp({ GEOIP_DB: path });
   });
 
   beforeEach(async () => {
-    await query(
-      'TRUNCATE users, sessions, links, clicks, click_failures, link_devices, email_tokens',
-    );
-    app.get<ThrottlerStorageService>(ThrottlerStorage).onApplicationShutdown();
-    ana = await signUp('ana@exemplo.com');
+    await resetApp(app);
+    ana = await signIn('ana@exemplo.com');
     link = await createLink('https://nestjs.com');
     userAgent = 'Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0';
   });
 
   afterAll(async () => {
     await app.close();
-    vi.unstubAllEnvs();
     await rm(folder, { recursive: true });
   });
 
   const query = <T = unknown>(sql: string, values?: unknown[]): Promise<T[]> =>
     app.get(DataSource).query(sql, values);
 
-  const signUp = async (email: string) => {
-    const response = await request(app.getHttpServer())
-      .post('/auth/sign-up')
-      .send({ email, password: 'Senha-de-teste-1' })
-      .expect(201);
-    const cookie = response.get('Set-Cookie')?.[0]?.split(';')[0] ?? '';
+  const signIn = async (email: string) => {
+    const cookie = await signUp(app, email);
+    expect(cookie).not.toBe('');
     return request.agent(app.getHttpServer()).set('Cookie', cookie);
   };
 
@@ -386,7 +361,7 @@ describe('Aparelhos (e2e)', () => {
 
     it('o link de outra pessoa dá o mesmo 404 de um que não existe', async () => {
       await open(link.code, DEVICE).expect(302);
-      const ze = await signUp('ze@exemplo.com');
+      const ze = await signIn('ze@exemplo.com');
 
       const other = await ze.get(`/links/${link.id}/devices`).expect(404);
       const missing = await ze.get('/links/2147483647/devices').expect(404);

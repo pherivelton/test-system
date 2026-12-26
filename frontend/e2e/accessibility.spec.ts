@@ -8,8 +8,11 @@ import {
   createExpiredLink,
   createLink,
   emptyList,
+  linkSentTo,
   newAddress,
+  newEmail,
   PASSWORD,
+  register,
   signIn,
 } from "./api";
 
@@ -193,7 +196,29 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
-    test("/criar-conta, vazia, pela metade e pronta", async ({ page }) => {
+    test("/confirmar-email, vazia, com erro e com um link incompleto", async ({
+      page,
+      request,
+    }) => {
+      const email = await register(request);
+      await page.goto(await linkSentTo(email));
+      const button = page.getByRole("button", { name: "Confirmar e entrar" });
+      await expect(button).toBeVisible();
+      await expectAccessible(page);
+
+      await page.getByRole("textbox", { name: "E-mail" }).fill(email);
+      await page.getByRole("textbox", { name: "Senha" }).fill("errada");
+      await button.click();
+      await expect(page.locator("form").getByRole("alert")).toBeVisible();
+      await expectAccessible(page);
+
+      await page.goto("/confirmar-email");
+      await expect(page.getByText(/^Este link está incompleto/)).toBeVisible();
+      await expectAccessible(page);
+    });
+
+    test("/criar-conta, vazia, pela metade, pronta e enviada", async ({ page }) => {
+      await page.setExtraHTTPHeaders(newAddress());
       await page.context().clearCookies();
       await page.goto("/criar-conta");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -207,12 +232,15 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(page.getByText("E-mail inválido")).toBeVisible();
       await expectAccessible(page);
 
-      await page.getByRole("textbox", { name: "E-mail" }).fill("pessoa@exemplo.com");
+      await page.getByRole("textbox", { name: "E-mail" }).fill(newEmail());
       await page.getByRole("textbox", { name: "Senha", exact: true }).fill(PASSWORD);
       await page.getByRole("textbox", { name: "Repetir senha" }).fill(PASSWORD);
-      await expect(
-        page.getByRole("button", { name: "Criar conta" }),
-      ).toBeEnabled();
+      const button = page.getByRole("button", { name: "Criar conta" });
+      await expect(button).toBeEnabled();
+      await expectAccessible(page);
+
+      await button.click();
+      await expect(page.getByText(/^Enviamos uma mensagem/)).toBeVisible();
       await expectAccessible(page);
     });
 

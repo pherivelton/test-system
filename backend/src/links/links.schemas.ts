@@ -7,6 +7,7 @@ const RESERVED_CODES = [
   // Parecem páginas do sistema e serviriam para uma tela de login falsa.
   'admin',
   'api',
+  'confirmar-email',
   'conta',
   'criar-conta',
   'entrar',

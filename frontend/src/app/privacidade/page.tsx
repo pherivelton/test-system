@@ -42,8 +42,9 @@ export default function PrivacyPage() {
         <p>
           O e-mail, os links criados e a senha, de uma forma que não permite
           lê-la. Um cookie, chamado <code>__Host-sid</code>, mantém você na
-          conta. O e-mail também serve para enviar um link quando alguém pede
-          para criar outra senha.
+          conta. O e-mail também serve para enviar mensagens: ao criar a conta,
+          para confirmar que ele é seu, e quando alguém pede para criar outra
+          senha.
         </p>
       </section>
       <section>
@@ -60,6 +61,11 @@ export default function PrivacyPage() {
           acesso ao link, e o registro de cada clique, em até 31 dias. Depois
           disso, fica só o total de cliques. O cookie do aparelho dura 30 dias.
           Os dados da conta ficam até você a excluir.
+        </p>
+        <p>
+          Se ninguém confirmar o e-mail, a conta é apagada em até 8 dias depois
+          de criada, ou em até 2 dias depois do último link enviado, o que vier
+          por último.
         </p>
       </section>
       <section>

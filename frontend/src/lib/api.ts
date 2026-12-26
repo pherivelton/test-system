@@ -78,23 +78,34 @@ export async function isSignedIn(): Promise<boolean> {
   return response?.ok ?? false;
 }
 
-export async function signIn(
-  path: "/auth/sign-in" | "/auth/sign-up",
+/** A resposta é a mesma se o e-mail já tiver conta. */
+export async function signUp(
   email: string,
   password: string,
+): Promise<Result<undefined>> {
+  const response = await tryRequest(
+    "/auth/sign-up",
+    postJson({ email, password }),
+  );
+  return toResult(response, "Não foi possível criar a conta.");
+}
+
+/** Confirmar o e-mail também entra na conta. */
+export async function signIn(
+  path: "/auth/sign-in" | "/auth/confirm-email",
+  body: { email: string; password: string; token?: string },
 ): Promise<Result<Account>> {
-  const response = await tryRequest(path, postJson({ email, password }));
+  const response = await tryRequest(path, postJson(body));
   if (response?.ok) await saveSession(response);
   const result = await toResult<Account>(
     response,
-    path === "/auth/sign-up"
-      ? "Não foi possível criar a conta."
-      : "Não foi possível entrar.",
+    path === "/auth/sign-in"
+      ? "Não foi possível entrar."
+      : "Não foi possível confirmar o e-mail.",
   );
-  // Nestas duas respostas, a mensagem da API não diz o campo.
-  if ("error" in result) {
-    if (response?.status === 401) result.invalidFields = ["email", "password"];
-    if (response?.status === 409) result.invalidFields = ["email"];
+  // Nesta resposta, a mensagem da API não diz o campo.
+  if ("error" in result && response?.status === 401) {
+    result.invalidFields = ["email", "password"];
   }
   return result;
 }

@@ -13,6 +13,7 @@ test("abre sem login, a partir da página de entrar", async ({ page }) => {
   const main = page.getByRole("main");
   await expect(main).toContainText("endereço IP");
   await expect(main).toContainText("em até 31 dias");
+  await expect(main).toContainText("Se ninguém confirmar o e-mail");
   await expect(main.getByRole("link", { name: "Minha conta" })).toHaveAttribute(
     "href",
     "/conta",

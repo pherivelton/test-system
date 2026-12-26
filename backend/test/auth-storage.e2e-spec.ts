@@ -11,6 +11,7 @@ import { Session } from '../src/auth/session.entity.js';
 import { TypeOrmSessionStore } from '../src/auth/session.store.js';
 import { User } from '../src/auth/user.entity.js';
 import { UsersService } from '../src/auth/users.service.js';
+import { AddEmailVerifiedAtToUsers1798290000000 } from '../src/database/migrations/1798290000000-AddEmailVerifiedAtToUsers.js';
 import { migrations } from '../src/database/migrations/index.js';
 
 describe('Contas e sessões no banco (e2e)', () => {
@@ -114,23 +115,25 @@ describe('Contas e sessões no banco (e2e)', () => {
     });
 
     it('cadastros simultâneos com o mesmo e-mail criam uma conta só', async () => {
-      const results = await Promise.allSettled(
+      const results = await Promise.all(
         ['ana@exemplo.com', 'ANA@exemplo.com', 'Ana@Exemplo.com'].map((email) =>
           users().register(email, 'senha-da-ana'),
         ),
       );
 
-      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-      for (const result of results) {
-        if (result.status === 'rejected') {
-          expect(result.reason).toMatchObject({ status: 409 });
-        }
-      }
       expect(await dataSource.getRepository(User).count()).toBe(1);
+      const [{ id }] = await dataSource.getRepository(User).find();
+      expect(results).toEqual(
+        results.map(() => ({ id, email: 'ana@exemplo.com' })),
+      );
     });
 
     it('reconhece só a senha certa', async () => {
-      const { id } = await users().register('ana@exemplo.com', 'senha-da-ana');
+      const { id } = (await users().register(
+        'ana@exemplo.com',
+        'senha-da-ana',
+      ))!;
+      await dataSource.query('UPDATE users SET "emailVerifiedAt" = now()');
 
       const verify = (email: string, password: string) =>
         users().verify(email, password);
@@ -140,6 +143,32 @@ describe('Contas e sessões no banco (e2e)', () => {
       });
       expect(await verify('ana@exemplo.com', 'senha-errada')).toBeNull();
       expect(await verify('ze@exemplo.com', 'senha-da-ana')).toBeNull();
+    });
+
+    it('as contas de antes da confirmação passam a valer como confirmadas', async () => {
+      const migration = new AddEmailVerifiedAtToUsers1798290000000();
+      const runner = dataSource.createQueryRunner();
+      await runner.startTransaction();
+      try {
+        // Sem a coluna, uma conta que ninguém confirmou passaria a entrar.
+        await runner.query(
+          `INSERT INTO users (email, "passwordHash") VALUES ('ze@exemplo.com', 'x')`,
+        );
+        await migration.down(runner);
+        await runner.query(
+          `INSERT INTO users (email, "passwordHash") VALUES ('ana@exemplo.com', 'x')`,
+        );
+        await migration.up(runner);
+
+        const [user, ...others] = await runner.query(
+          'SELECT "emailVerifiedAt", "createdAt" FROM users',
+        );
+        expect(others).toEqual([]);
+        expect(user.emailVerifiedAt).toEqual(user.createdAt);
+      } finally {
+        await runner.rollbackTransaction();
+        await runner.release();
+      }
     });
   });
 });

@@ -21,6 +21,7 @@ import {
 import { MailService } from '../mail/mail.service.js';
 import {
   changePasswordSchema,
+  confirmEmailSchema,
   deleteAccountSchema,
   forgotPasswordSchema,
   passwordProblems,
@@ -28,12 +29,14 @@ import {
   signInSchema,
   signUpSchema,
   type ChangePassword,
+  type ConfirmEmail,
   type DeleteAccount,
   type ForgotPassword,
   type ResetPassword,
   type SignIn,
   type SignUp,
 } from './auth.schemas.js';
+import { EmailConfirmation } from './email-confirmation.js';
 import { PasswordRecovery } from './password-recovery.js';
 import { TOO_MANY_ATTEMPTS } from './rate-limit.js';
 import { UsersService, type Account } from './users.service.js';
@@ -49,18 +52,36 @@ export class AuthController {
     private readonly users: UsersService,
     private readonly signInService: SignInService,
     private readonly recovery: PasswordRecovery,
+    private readonly confirmation: EmailConfirmation,
     private readonly mail: MailService,
     @Inject(ThrottlerStorage) private readonly attempts: ThrottlerStorage,
   ) {}
 
+  // A mesma resposta com ou sem conta, e antes de procurá-la.
   @Public()
   @Post('sign-up')
+  @HttpCode(202)
   @UseGuards(ThrottlerGuard)
   @SkipThrottle({ email: true }) // Aqui não há senha para adivinhar.
   async signUp(
     @Body({ schema: signUpSchema }) { email, password }: SignUp,
+    @Ip() ip: string,
+  ): Promise<void> {
+    await this.mail.countRequest('sign-up', email, ip);
+    this.confirmation.signUp(email, password);
+  }
+
+  @Public()
+  @Post('confirm-email')
+  @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
+  async confirmEmail(
+    @Body({ schema: confirmEmailSchema })
+    { email, password, token }: ConfirmEmail,
   ): Promise<Account> {
-    return this.startSession(await this.users.register(email, password));
+    return this.startSession(
+      await this.confirmation.confirm(email, password, token),
+    );
   }
 
   @Public()
@@ -71,8 +92,13 @@ export class AuthController {
     @Body({ schema: signInSchema }) { email, password }: SignIn,
   ): Promise<Account> {
     const account = await this.users.verify(email, password);
-    // A mesma resposta nos dois casos, para não revelar quem tem conta.
-    if (!account) throw new UnauthorizedException('E-mail ou senha incorretos');
+    // A mesma resposta sem conta, com a senha errada ou sem confirmar o e-mail,
+    // para não revelar quem tem conta.
+    if (!account) {
+      throw new UnauthorizedException(
+        'Não foi possível entrar. Confira o e-mail e a senha. Se você acabou de criar a conta, abra antes o link que enviamos para o seu e-mail',
+      );
+    }
     return this.startSession(account);
   }
 

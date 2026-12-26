@@ -18,9 +18,10 @@ import { UsersService } from './users.service.js';
  */
 @Injectable()
 export class PasswordRecovery extends PasswordResetHandler {
-  // O hash que o link conferiu. O pacote não o repassa para updatePassword().
+  // O hash do banco quando o link foi conferido. O pacote não o repassa para
+  // updatePassword().
   private readonly checked = new AsyncLocalStorage<{
-    passwordHash?: PasswordResetAccount['passwordHash'];
+    passwordHash?: string;
   }>();
 
   constructor(
@@ -49,26 +50,28 @@ export class PasswordRecovery extends PasswordResetHandler {
   async findUser(email: string): Promise<PasswordResetAccount | null> {
     const user = await this.users.findWithHash(email);
     if (!user) return null;
-    const { id, passwordHash } = user;
-    return { id: String(id), email: user.email, passwordHash };
+    const checked = this.checked.getStore();
+    if (checked) checked.passwordHash = user.passwordHash;
+    return {
+      id: String(user.id),
+      email: user.email,
+      // Trocar a senha invalida o link. Sem confirmar, não: repetir o cadastro
+      // com o e-mail de alguém impediria essa pessoa de recuperar a conta.
+      passwordHash: user.emailVerifiedAt ? user.passwordHash : null,
+    };
   }
 
   /** Se recusar a senha, o link continua valendo. */
-  validateNewPassword(
-    { email, passwordHash }: PasswordResetAccount,
-    password: string,
-  ): void {
+  validateNewPassword({ email }: PasswordResetAccount, password: string): void {
     const problems = passwordProblems(email, password);
     if (problems.length > 0) {
       throw new BadRequestException(
         problems.map((text) => `password: ${text}`),
       );
     }
-    this.checked.getStore()!.passwordHash = passwordHash;
   }
 
-  // Calcular o hash demora, e outra troca pode terminar no meio: ela invalidou
-  // este link.
+  // Calcular o hash demora, e outra troca pode terminar no meio: vale a outra.
   async updatePassword(userId: string, passwordHash: string): Promise<void> {
     const replaced = this.checked.getStore()!.passwordHash!;
     if (!(await this.users.replaceHash(Number(userId), replaced, passwordHash)))

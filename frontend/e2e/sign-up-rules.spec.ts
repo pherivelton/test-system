@@ -353,12 +353,12 @@ test("a tela e a API concordam sobre o que é válido", async ({
     ["maria87@exemplo.com", "Violeta-maria-7", false],
     ["ANA@exemplo.com", "Violeta-ana-azul-7", false],
     ["d'avila@exemplo.com", PASSWORD, true],
-    [EMAIL, "Évora-azul-toca-7", true],
+    // Outro e-mail: a API aceita só 3 cadastros por hora com o mesmo.
+    ["maria.souza@exemplo.com.br", "Évora-azul-toca-7", true],
     // Um emoji conta como um caractere.
     [EMAIL, "Girafa7😀zul", false],
   ];
   await page.goto("/criar-conta");
-  const headers = newAddress();
 
   for (const [email, password, accepted] of samples) {
     const sample = `${email} / ${password}`;
@@ -369,12 +369,9 @@ test("a tela e a API concordam sobre o que é válido", async ({
       .soft(button(page), sample)
       .toBeEnabled({ enabled: accepted });
     const response = await request.post(`${API}/auth/sign-up`, {
-      headers,
+      headers: newAddress(),
       data: { email, password },
     });
-    // 409: aceitou as regras, mas a conta já existe de uma rodada anterior.
-    expect
-      .soft([201, 409].includes(response.status()), sample)
-      .toBe(accepted);
+    expect.soft(response.status(), sample).toBe(accepted ? 202 : 400);
   }
 });

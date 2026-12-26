@@ -8,10 +8,8 @@ describe('UsersService', () => {
   it('se o banco falhar no cadastro, o erro não leva o hash da senha para o log', async () => {
     let passwordHash = '';
     const repository = {
-      create: (user: User) => user,
-      save: (user: User) => {
-        passwordHash = user.passwordHash;
-        const parameters = [user.email, user.passwordHash];
+      query: (_: string, parameters: string[]) => {
+        passwordHash = parameters[1];
         throw new QueryFailedError('INSERT', parameters, new Error('caiu'));
       },
     };
@@ -28,6 +26,26 @@ describe('UsersService', () => {
     expect(passwordHash).not.toBe('');
     // inspect é o que o log do Nest mostra.
     expect(inspect(error)).not.toContain(passwordHash);
+  });
+
+  it('nem na confirmação do e-mail', async () => {
+    const repository = {
+      update: ({ passwordHash }: Partial<User>) => {
+        const parameters = [1, passwordHash];
+        throw new QueryFailedError('UPDATE', parameters, new Error('caiu'));
+      },
+    };
+    const users = new UsersService(
+      repository as unknown as Repository<User>,
+      new PasswordHasher({ logN: 10 }),
+    );
+
+    const error: unknown = await users
+      .confirmEmail(1, 'hash-da-ana')
+      .catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(QueryFailedError);
+    expect(inspect(error)).not.toContain('hash-da-ana');
   });
 
   it('nem na troca de senha', async () => {

@@ -110,41 +110,41 @@ Depende de: 11. Arquivos: `esqueci-a-senha/` e `nova-senha/`, em `frontend/src/a
 
 ## PR 4: Confirmar o e-mail (PRD 0012, segunda parte)
 
-### [ ] 13. Criação de contas nos testes em um lugar só (S)
+### [x] 13. Criação de contas nos testes em um lugar só (S)
 
-- [ ] No backend, os arquivos de teste usam a mesma função para criar conta e entrar. Na tela, tudo passa por `frontend/e2e/api.ts`.
-- [ ] Os cadastros feitos pela tela e os de `sign-up-rules.spec.ts` cabem nos limites de envio.
-- [ ] Nenhum teste muda o que confere, e todos passam.
+- [x] No backend, os arquivos de teste usam a mesma função para criar conta e entrar. Na tela, tudo passa por `frontend/e2e/api.ts`.
+- [x] Os cadastros feitos pela tela e os de `sign-up-rules.spec.ts` cabem nos limites de envio.
+- [x] Nenhum teste muda o que confere, e todos passam.
 
 Depende de: PR 3. Arquivos: `backend/test/`, `frontend/e2e/api.ts`.
 
-### [ ] 14. Confirmar na API (M)
+### [x] 14. Confirmar na API (M)
 
-- [ ] O cadastro envia um link de 24 horas, mas ainda entra direto. As contas que já existem ficam confirmadas.
-- [ ] `POST /auth/confirm-email` pede e-mail, senha e link, confirma e entra. Sem um link válido daquela conta, a resposta é sempre 400. Com ele, senha errada responde 401 sem gastar o link.
-- [ ] Recuperar a senha também confirma o e-mail, na mesma gravação. Um cadastro no mesmo instante da confirmação ou da recuperação não deixa valendo outra senha.
+- [x] O cadastro envia um link de 24 horas, mas ainda entra direto. As contas que já existem ficam confirmadas.
+- [x] `POST /auth/confirm-email` pede e-mail, senha e link, confirma e entra. Sem um link válido daquela conta, a resposta é sempre 400. Com ele, senha errada responde 401 sem gastar o link.
+- [x] Recuperar a senha também confirma o e-mail, na mesma gravação. Um cadastro no mesmo instante da confirmação ou da recuperação não deixa valendo outra senha.
 
 Depende de: 13. Arquivos: `user.entity.ts`, `users.service.ts`, `auth.controller.ts` e o envio da confirmação, em `backend/src/auth/`, migration, `backend/test/`.
 
-### [ ] 15. Página de confirmação (S)
+### [x] 15. Página de confirmação (S)
 
-- [ ] `/confirmar-email` pede o e-mail e a senha, confirma e abre a lista. Só abrir o link não confirma nada.
-- [ ] Link inválido ou vencido diz como receber outro. A página passa no axe, no teclado e em 360 px.
+- [x] `/confirmar-email` pede o e-mail e a senha, confirma e abre a lista. Só abrir o link não confirma nada.
+- [x] Link inválido ou vencido diz como receber outro. A página passa no axe, no teclado e em 360 px.
 
 Depende de: 14. Arquivos: `frontend/src/app/confirmar-email/`, `actions.ts`, `frontend/src/lib/api.ts`, `frontend/e2e/`.
 
-### [ ] 16. O cadastro deixa de entrar direto (M)
+### [x] 16. O cadastro deixa de entrar direto (M)
 
-- [ ] O cadastro responde 202 igual, com conta nova, confirmada ou não confirmada, e o e-mail certo chega em cada caso.
-- [ ] Entrar com a senha errada, sem ter conta ou sem ter confirmado responde o mesmo 401, com a mensagem única do PRD, e não envia e-mail.
-- [ ] A tela manda olhar o e-mail e o spam, sem revelar se a conta existe.
+- [x] O cadastro responde 202 igual, com conta nova, confirmada ou não confirmada, e o e-mail certo chega em cada caso.
+- [x] Entrar com a senha errada, sem ter conta ou sem ter confirmado responde o mesmo 401, com a mensagem única do PRD, e não envia e-mail.
+- [x] A tela manda olhar o e-mail e o spam, sem revelar se a conta existe.
 
 Depende de: 15. Arquivos: `users.service.ts` e `auth.controller.ts`, `frontend/src/app/criar-conta/`, `frontend/src/lib/api.ts`, as funções da tarefa 13 e os testes de login.
 
-### [ ] 17. Limpeza e entrega (S)
+### [x] 17. Limpeza e entrega (S)
 
-- [ ] Contas criadas há mais de 7 dias, sem confirmação e sem link válido, e links de e-mail vencidos são apagados todo dia. As contas confirmadas nunca são.
-- [ ] README, `AGENTS.md`, `/privacidade`, PRD 0004 e pendências do PRD 0007 atualizados. PRD 0012 entregue, e PR aberto.
+- [x] Contas criadas há mais de 7 dias, sem confirmação e sem link válido, e links de e-mail vencidos são apagados todo dia. As contas confirmadas nunca são.
+- [x] README, `AGENTS.md`, `/privacidade`, PRD 0004 e pendências do PRD 0007 atualizados. PRD 0012 entregue, e PR aberto.
 
 Depende de: 16.
 
