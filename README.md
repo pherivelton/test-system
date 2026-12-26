@@ -45,10 +45,12 @@ O arquivo abre em um programa de e-mail. Em um editor de texto, o link aparece p
 - **Confirmar o e-mail:** a conta só funciona depois disso. O link vale por 24 horas, funciona uma vez só e pede a senha do cadastro. Quem o perdeu cria a conta de novo e recebe outro. Uma conta que ninguém confirma é apagada depois de 7 dias.
 - **Senha esquecida:** em "Esqueci a senha", a pessoa pede um link por e-mail e cria outra. Ele vale por 1 hora e funciona uma vez só.
 - **Muitas tentativas:** depois de 10 em 15 minutos com o mesmo e-mail, a entrada fica bloqueada por 15 minutos. Confirmar o e-mail tem o mesmo limite, em outra contagem. Trocar a senha e excluir a conta têm o mesmo limite, somado, em cada conta. Reiniciar o backend zera a contagem.
+- **Limites de cada conta:** 30 links novos por hora e 60 consultas por minuto, somando as estatísticas e os aparelhos.
+- **Link ou conta bloqueada:** quem administra tira do ar um link ou uma conta inteira. Veja [Controle de abuso](#controle-de-abuso).
 - **Publicar na internet:** ainda não. Veja o que falta no [PRD 0007](docs/prd/0007-protecao-do-login.md#antes-de-publicar-na-internet).
 - **Links criados antes do login:** continuam abrindo, mas não aparecem na lista de ninguém.
 
-A variável `API_URL`, em `frontend/.env.local`, diz onde está o backend, e o link curto usa esse mesmo endereço. A `PRIVACY_EMAIL`, no mesmo arquivo, é o contato que aparece em `/privacidade`. Sem ela, o build da tela falha; ao trocá-la, compile de novo.
+A variável `API_URL`, em `frontend/.env.local`, diz onde está o backend, e o link curto usa esse mesmo endereço. A `PRIVACY_EMAIL`, no mesmo arquivo, é o contato que aparece em `/privacidade`, em `/denunciar` e para quem teve um link ou a conta bloqueada. Sem ela, o build da tela falha; ao trocá-la, compile de novo.
 
 ### E-mails
 
@@ -62,6 +64,22 @@ Em `backend/.env`, estas variáveis são obrigatórias. Sem elas, o backend não
 | `MAIL_FROM` | só com `smtp`: o remetente, como `linkurto <nao-responda@exemplo.com>` |
 
 Por hora, cada e-mail recebe no máximo 3 mensagens de cadastro e 3 de recuperação de senha. Cada endereço IP faz no máximo 10 pedidos, somando os dois.
+
+### Controle de abuso
+
+As denúncias chegam ao e-mail de `PRIVACY_EMAIL`, e a página `/denunciar` diz o que enviar. Para analisar e bloquear, use estes comandos na pasta `backend`, no servidor. Eles precisam do backend já compilado e iniciado ao menos uma vez depois de atualizar:
+
+| Comando | O que faz |
+| --- | --- |
+| `npm run moderate -- show-link <código>` | mostra a URL, as datas de criação e de troca da URL, os cliques, a conta e os bloqueios |
+| `npm run moderate -- disable-link <código>` | tira o link do ar. A pessoa dona o vê na lista, mas não o edita nem exclui, e ninguém mais usa o código |
+| `npm run moderate -- enable-link <código>` | devolve o link como estava |
+| `npm run moderate -- disable-account <e-mail>` | tira do ar todos os links da conta, encerra as sessões e impede a entrada |
+| `npm run moderate -- enable-account <e-mail>` | devolve a conta e os links, menos os desativados um a um |
+
+O código é o final do link curto. Em `show-link`, um trecho como `\u{202e}` na URL é um caractere invisível, que serve para disfarçar o endereço. As datas estão no horário de São Paulo. Repetir um comando não muda nada, e um código ou e-mail que não existe termina com erro.
+
+Se a pessoa excluir a conta, os links desativados dela ficam, só com o código, a URL e as datas. Sem dono, eles não podem ser reativados.
 
 ### Cidade de quem abre o link (opcional)
 
@@ -82,21 +100,21 @@ A DB-IP publica um arquivo novo por mês; para atualizar, repita os passos. O gi
 | Método e rota | O que faz | Respostas |
 | --- | --- | --- |
 | `POST /auth/sign-up` | cria a conta e envia o link para confirmar o e-mail; corpo: `{ "email": "...", "password": "..." }`. A resposta é a mesma se a conta já existir | 202, 400, 429 |
-| `POST /auth/confirm-email` | confirma o e-mail com o código do link e entra; corpo: `{ "email": "...", "password": "...", "token": "..." }` | 200, 400, 401, 429 |
-| `POST /auth/sign-in` | entra, se o e-mail estiver confirmado; corpo: `{ "email": "...", "password": "..." }` | 200, 400, 401, 429 |
+| `POST /auth/confirm-email` | confirma o e-mail com o código do link e entra; corpo: `{ "email": "...", "password": "...", "token": "..." }` | 200, 400, 401, 403, 429 |
+| `POST /auth/sign-in` | entra, se o e-mail estiver confirmado; corpo: `{ "email": "...", "password": "..." }`. Com a senha certa de uma conta bloqueada, responde 403 | 200, 400, 401, 403, 429 |
 | `POST /auth/forgot-password` | envia o link para criar outra senha, se a conta existir; corpo: `{ "email": "..." }`. A resposta é a mesma sem conta | 202, 400, 429 |
 | `POST /auth/reset-password` | cria a senha nova com o código do link e encerra todas as sessões; corpo: `{ "token": "...", "password": "..." }` | 204, 400, 429 |
 | `POST /auth/sign-out` | encerra a sessão | 204, 401 |
 | `GET /auth/me` | diz quem está logado | 200, 401 |
 | `POST /auth/change-password` | troca a senha, encerra todas as sessões e abre uma nova; corpo: `{ "currentPassword": "...", "newPassword": "..." }` | 204, 400, 401, 429 |
 | `POST /auth/delete-account` | exclui a conta e todos os links dela; corpo: `{ "password": "..." }` | 204, 400, 401, 429 |
-| `POST /links` | cria um link curto; corpo: `{ "url": "https://...", "code": "meu-curso", "expiresAt": "2030-12-31T23:59:00-03:00" }`, em que só `url` é obrigatória | 201, 400, 401, 409 |
-| `GET /links` | lista os próprios links com o total de cliques, a validade e a data da última troca de URL, do mais novo para o mais antigo | 200, 401 |
-| `GET /links/:id/stats?days=30` | cliques por dia e as 10 maiores origens de um dos próprios links; `days` é 7 ou 30 | 200, 400, 401, 404 |
-| `GET /links/:id/devices` | quantos aparelhos abriram um dos próprios links e os dados dos 100 vistos por último | 200, 400, 401, 404 |
-| `PATCH /links/:id` | muda a URL, a validade ou as duas; corpo: `{ "url": "https://...", "expiresAt": "2030-12-31T23:59:00-03:00" }`, em que o campo ausente não muda e `"expiresAt": null` tira a validade | 200, 400, 401, 404 |
-| `DELETE /links/:id` | exclui um dos próprios links, com os cliques e os aparelhos dele | 204, 400, 401, 404 |
-| `GET /:code` | redireciona para a URL original e conta um clique; não exige login | 302, 404, 410 |
+| `POST /links` | cria um link curto; corpo: `{ "url": "https://...", "code": "meu-curso", "expiresAt": "2030-12-31T23:59:00-03:00" }`, em que só `url` é obrigatória | 201, 400, 401, 409, 429 |
+| `GET /links` | lista os próprios links com o total de cliques, a validade, a data da última troca de URL e a de desativação, do mais novo para o mais antigo | 200, 401 |
+| `GET /links/:id/stats?days=30` | cliques por dia e as 10 maiores origens de um dos próprios links; `days` é 7 ou 30 | 200, 400, 401, 404, 429 |
+| `GET /links/:id/devices` | quantos aparelhos abriram um dos próprios links e os dados dos 100 vistos por último | 200, 400, 401, 404, 429 |
+| `PATCH /links/:id` | muda a URL, a validade ou as duas; corpo: `{ "url": "https://...", "expiresAt": "2030-12-31T23:59:00-03:00" }`, em que o campo ausente não muda e `"expiresAt": null` tira a validade. Um link desativado responde 409 | 200, 400, 401, 404, 409 |
+| `DELETE /links/:id` | exclui um dos próprios links, com os cliques e os aparelhos dele. Um link desativado responde 409 | 204, 400, 401, 404, 409 |
+| `GET /:code` | redireciona para a URL original e conta um clique; não exige login. Um link expirado ou desativado responde 410 | 302, 404, 410 |
 
 O login fica em um cookie de sessão que dura 7 dias. Para testar com o `curl`, use `-c cookies.txt` ao entrar e `-b cookies.txt` nas outras chamadas.
 
